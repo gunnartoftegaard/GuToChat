@@ -29,7 +29,7 @@ from aprs_igate_outbox_v1 import ReceiptReader
 READY = 0
 NOT_READY = 1
 PROBE_ERROR = 255
-DEFAULT_APRS_DB = Path("/var/lib/gutochat-preview/legacy-disabled/.local/share/gutochat/aprs/aprs.db")
+DEFAULT_APRS_DB = Path('/var/lib/gutochat-preview/legacy-disabled') / ".local/share/gutochat/aprs/aprs.db"
 
 
 @dataclass(frozen=True)

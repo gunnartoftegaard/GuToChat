@@ -402,7 +402,10 @@ class LoRaChatApp(tk.Tk):
         # Waveshare link is half-duplex.  Never have the second status request
         # in flight while Base may still be returning the first response.
         self.remote_base_status_sequence: dict[str, Any] | None = None
-        self.remote_base_status_sequence_timeout_seconds = 15.0
+        # 21.11.2026: Base replies under stop-and-wait traffic took 14-40 s; 15 s expired first.
+        self.remote_base_status_sequence_timeout_seconds = max(
+            15.0, float(config.get("remote_base_status_sequence_timeout_seconds", 90.0))
+        )
         self.remote_base_status_guard_ms = 1000
         self.capability_view = runtime_capability_view(config)
         self.capability_blocked_networks: list[dict[str, str]] = []
@@ -449,6 +452,12 @@ class LoRaChatApp(tk.Tk):
         self.sync_request_queue: list[tuple[str, str]] = []
         self.sync_request_current: dict[str, Any] | None = None
         self.processed_control_keys: set[tuple[Any, ...]] = set()
+        # 22.11.2026: rows rejected only because P07 was busy (Errno 11 / open reservation) are
+        # tried again on later refreshes for a bounded time instead of being dropped.
+        self.p07_busy_since: dict[tuple[Any, ...], float] = {}
+        self.p07_busy_retry_seconds = max(
+            0.0, float(config.get("p07_busy_retry_seconds", 120.0))
+        )
         self.last_messages: list[dict[str, Any]] = []
         self.last_signature: tuple[Any, ...] | None = None
         self.last_local_node_refresh = 0.0
@@ -7146,6 +7155,26 @@ class LoRaChatApp(tk.Tk):
             self._complete_sync_operation("aprs", route, request_id)
         return True
 
+    P07_BUSY_MARKERS = ("[Errno 11]", "RESERVATION_STATE_UNCERTAIN")
+
+    def _p07_busy_retry(self, control_key: tuple[Any, ...], exc: Exception) -> bool:
+        """True when an authenticated row was refused only because P07 was busy and may be retried.
+
+        P07 refuses an LC3 frame while another process holds its lock or an open send reservation
+        (lorad waits up to ~35 s for a late ACK). The nonce is not consumed then, so the row is left
+        unprocessed and checked again on the next refresh, until p07_busy_retry_seconds after the first
+        refusal. Every other refusal is final as before."""
+        text = str(exc)
+        if not text.startswith("LC3 P07-avslag:") or not any(m in text for m in self.P07_BUSY_MARKERS):
+            self.p07_busy_since.pop(control_key, None)
+            return False
+        now = time.monotonic()
+        first = self.p07_busy_since.setdefault(control_key, now)
+        if now - first >= self.p07_busy_retry_seconds:
+            self.p07_busy_since.pop(control_key, None)
+            return False
+        return True
+
     def _process_controls(self, messages: list[dict[str, Any]]) -> None:
         control_auth = _control_auth_for(self)
         status_auth = _status_auth_for(self)
@@ -7174,15 +7203,21 @@ class LoRaChatApp(tk.Tk):
             if status_envelope:
                 try:
                     status_auth.decode_inbound(status_envelope, live=True)
-                except ValueError:
+                except ValueError as exc:
+                    if self._p07_busy_retry(control_key, exc):
+                        continue
                     self.processed_control_keys.add(control_key)
                     continue
+                self.p07_busy_since.pop(control_key, None)
             elif control_envelope:
                 try:
                     control_auth.decode_inbound(control_envelope, live=True)
-                except ValueError:
+                except ValueError as exc:
+                    if self._p07_busy_retry(control_key, exc):
+                        continue
                     self.processed_control_keys.add(control_key)
                     continue
+                self.p07_busy_since.pop(control_key, None)
             elif control_auth.require_authenticated and text.startswith("~L3|"):
                 self.processed_control_keys.add(control_key)
                 continue
@@ -7507,6 +7542,9 @@ class LoRaChatApp(tk.Tk):
                     resource, self.remote_base_status[resource]
                 )
                 self._handle_remote_base_status_sequence(control)
+                # 21.11.2026: a reply that arrives after the sequence timed out still updates the
+                # stored status; refresh the remote-control buttons from it as well.
+                self._configure_remote_base_buttons()
             elif command == "BASE_CONTROL_RESULT":
                 if not bool(row.get("_control_authenticated")):
                     continue

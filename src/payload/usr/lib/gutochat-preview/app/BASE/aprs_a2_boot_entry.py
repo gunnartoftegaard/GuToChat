@@ -10,18 +10,29 @@ process is replaced with the exact proven A2 pipeline.
 from __future__ import annotations
 
 import os
+import shlex
 import sys
+from pathlib import Path
 
 import aprs_a2_boot_readiness as readiness
 
-PIPELINE = (
-    "/usr/bin/stdbuf -oL -eL /usr/bin/direwolf -t 0 "
-    "-c /var/lib/gutochat-preview/legacy-disabled/.config/lorachat-v2/direwolf-a2-rx-only.conf | "
-    "/usr/bin/python3 -B /var/lib/gutochat-preview/legacy-disabled/lorachat-v2/app/a2_adapter_process_v1_rev3.py "
-    "--parser /var/lib/gutochat-preview/legacy-disabled/lorachat-v2/app/a2_ingress_parser_v1.py | "
-    "/usr/bin/python3 -B /var/lib/gutochat-preview/legacy-disabled/lorachat-v2/app/aprs_a2_client.py "
-    "--socket /run/gutochat-aprs-a2/a2-rx.sock"
-)
+APP = Path(__file__).absolute().parent
+
+
+def pipeline(app=APP, home=None):
+    home = Path('/var/lib/gutochat-preview/legacy-disabled') if home is None else Path(home)
+    q = lambda p: shlex.quote(str(p))
+    return (
+        "/usr/bin/stdbuf -oL -eL /usr/bin/direwolf -t 0 "
+        f"-c {q(home / '.config/lorachat-v2/direwolf-a2-rx-only.conf')} | "
+        f"/usr/bin/python3 -B {q(app / 'a2_adapter_process_v1_rev3.py')} "
+        f"--parser {q(app / 'a2_ingress_parser_v1.py')} | "
+        f"/usr/bin/python3 -B {q(app / 'aprs_a2_client.py')} "
+        "--socket /run/gutochat-aprs-a2/a2-rx.sock"
+    )
+
+
+PIPELINE = pipeline()
 
 
 def main() -> int:

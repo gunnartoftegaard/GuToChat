@@ -3,10 +3,10 @@
 
 Hard contract:
 - fixed public endpoint euro.aprs2.net:14580
-- fixed iGate login N0CALL
+- the station's iGate login (station_identity)
 - verified APRS-IS login BEFORE any outbox claim
 - claim at most one queued outbox row
-- transmit only a pre-approved qAO,N0CALL TNC2 line
+- transmit only a pre-approved qAO,<iGate call> TNC2 line
 - never read the source APRS database
 - never route APRS-IS inbound traffic anywhere
 - ambiguous payload write becomes terminal delivery_unknown; never auto-retry
@@ -24,6 +24,7 @@ import time
 from typing import Callable
 
 from aprs_igate_credential_v1 import CredentialError, load_systemd_credential
+import station_identity
 from aprs_igate_outbox_v1 import (
     DeliveryUnknown, IgateOutbox, TransportNotStarted, UnsafePendingProvenance,
     PublicActivationBoundaryError,
@@ -33,9 +34,10 @@ from aprs_igate_provenance_v1 import measure_runtime_provenance
 from aprs_igate_uplink_lease_v1 import WORKER_LOCK, worker_lease
 
 DISPATCH_VERSION = "gutochat.aprs.igate.c4.5.live-dispatch.v1"
-ENDPOINT_HOST = "euro.aprs2.net"
-ENDPOINT_PORT = 14580
-IGATE_CALL = "N0CALL"
+STATION = station_identity.load_station()
+ENDPOINT_HOST = STATION.aprs_is_host
+ENDPOINT_PORT = STATION.aprs_is_port
+IGATE_CALL = STATION.igate_call
 CLIENT_NAME = "GuToChat"
 CLIENT_VERSION = "2.5.0-beta4"
 CREDENTIAL_NAME = "aprs-is-passcode"
@@ -84,7 +86,7 @@ def _utcnow() -> datetime:
 
 def _login_line(passcode: str) -> bytes:
     if not CALL_RE.fullmatch(IGATE_CALL):
-        raise DispatchError("INVALID_FIXED_IGATE_CALL")
+        raise DispatchError("INVALID_IGATE_CALL")
     text = str(passcode)
     if not PASS_RE.fullmatch(text) or not (0 <= int(text, 10) <= 32767):
         raise DispatchError("INVALID_CREDENTIAL_FORMAT")
@@ -374,8 +376,13 @@ def main() -> int:
     if len(sys.argv) != 1:
         print("C45_ARGUMENTS_FORBIDDEN", flush=True)
         return 2
+    if not STATION.ready:
+        print(f"C45_IDENTITY_ERROR={STATION.error}", flush=True)
+        return 3
     try:
         passcode = load_systemd_credential(CREDENTIAL_NAME)
+        if not station_identity.passcode_matches(STATION.callsign, passcode):
+            raise CredentialError("PASSCODE_CALLSIGN_MISMATCH")
         result = _run_one(passcode=passcode)
     except CredentialError as exc:
         print(f"C45_CREDENTIAL_ERROR={exc}", flush=True)

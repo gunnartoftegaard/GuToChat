@@ -3,11 +3,13 @@
 GuToChat provides Base and Field roles. You can install and open the core without
 a radio. Radio messaging requires a selected, configured adapter.
 
-Candidate 18 (`2.5.0~preview20261024.18docs1`, driver 4) passed an upgrade trial
-on Raspberry Pi 5, Debian 13 arm64, Python 3.13. The user confirmed GUI opening,
-recipient acknowledgement and a reply over the test 433-MHz Meshtastic route.
+Candidate 19 (`2.5.0~preview20261129.19c`, driver 4) passed upgrade, clean install
+with a separate account and removal trials on Raspberry Pi 5, Debian 13 arm64,
+Python 3.13. The user confirmed GUI opening, recipient acknowledgement and a reply
+over the test 433-MHz Meshtastic route. Station identity is no longer part of
+the program files.
 This is a limited experimental preview; see the scope and known limitations.
-Download the [prerelease and matching sources](https://github.com/gunnartoftegaard/GuToChat/releases/tag/v2.5.0-preview18).
+Download the [prerelease and matching sources](https://github.com/gunnartoftegaard/GuToChat/releases/tag/v2.5.0-preview19).
 
 - [Installation](docs/en/INSTALLATION.md)
 - [Operation and upgrades](docs/en/OPERATION_AND_UPGRADES.md)

@@ -11,20 +11,29 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
 import aprs_igate_boot_readiness_v1 as readiness
+import station_identity
 
-ENGINE_ARGV = (
+APP = Path(__file__).absolute().parent
+STATION = station_identity.load_station()
+
+
+def engine_argv(station=STATION, app=APP, home=None):
+    """The proven network-disabled engine command, with this station's paths and iGate call."""
+    home = Path('/var/lib/gutochat-preview/legacy-disabled') if home is None else Path(home)
+    return (
     "/usr/bin/python3",
     "-B",
-    "/var/lib/gutochat-preview/legacy-disabled/lorachat-v2/app/aprs_igate_engine_v1.py",
+    str(app / "aprs_igate_engine_v1.py"),
     "run",
     "--aprs-db",
-    "/var/lib/gutochat-preview/legacy-disabled/.local/share/gutochat/aprs/aprs.db",
+    str(home / ".local/share/gutochat/aprs/aprs.db"),
     "--outbox-db",
     "/var/lib/gutochat-aprs-igate/igate_outbox.db",
     "--igate-call",
-    "N0CALL",
+    station.igate_call,
     "--poll-seconds",
     "2",
     "--scan-limit",
@@ -33,10 +42,15 @@ ENGINE_ARGV = (
     "disabled",
     "--dispatch-limit",
     "0",
-)
+    )
 
 
 def main() -> int:
+    if not STATION.ready:
+        # No (valid) call sign configured: the iGate stays off; a clean exit, so no restart loop.
+        print(f"IGATE_BOOT_ENTRY=DEFERRED identity={STATION.error}", flush=True)
+        return 0
+
     rc = readiness.main([])
 
     if rc == readiness.NOT_READY:
@@ -48,7 +62,8 @@ def main() -> int:
         return rc if 0 < rc <= 255 else readiness.PROBE_ERROR
 
     print("IGATE_BOOT_ENTRY=STARTING_POLLER dispatch_mode=disabled", flush=True)
-    os.execv(ENGINE_ARGV[0], list(ENGINE_ARGV))
+    argv = engine_argv()
+    os.execv(argv[0], list(argv))
     return readiness.PROBE_ERROR  # pragma: no cover
 
 

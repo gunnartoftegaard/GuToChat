@@ -3,11 +3,12 @@
 GuToChat har rollene Base og Field. Grunnprogrammet kan installeres og åpnes
 uten radio. Radiomeldinger krever en valgt og konfigurert adapter.
 
-Kandidat 18 (`2.5.0~preview20261024.18docs1`, driver 4) har bestått en
-oppgraderingsprøve på Raspberry Pi 5, Debian 13 arm64 og Python 3.13. Brukeren
-bekreftet at vinduene åpnes, mottakeren kvitterer og svaret kommer tilbake via
-Meshtastic-prøveruten på 433 MHz. Dette er en avgrenset eksperimentell prøveutgave.
-Last ned [prøveutgaven og tilhørende kilder](https://github.com/gunnartoftegaard/GuToChat/releases/tag/v2.5.0-preview18).
+Kandidat 19 (`2.5.0~preview20261129.19c`, driver 4) har bestått oppgradering,
+ren installasjon med en egen konto og avinstallasjon på Raspberry Pi 5, Debian 13
+arm64 og Python 3.13. Brukeren bekreftet at vinduene åpnes, mottakeren kvitterer
+og svaret kommer tilbake via Meshtastic-prøveruten på 433 MHz. Stasjonens
+identitet står ikke lenger i programfilene. Dette er en avgrenset eksperimentell prøveutgave.
+Last ned [prøveutgaven og tilhørende kilder](https://github.com/gunnartoftegaard/GuToChat/releases/tag/v2.5.0-preview19).
 
 - [Installasjon](docs/no/INSTALLASJON.md)
 - [Drift og oppgradering](docs/no/DRIFT_OG_OPPGRADERING.md)

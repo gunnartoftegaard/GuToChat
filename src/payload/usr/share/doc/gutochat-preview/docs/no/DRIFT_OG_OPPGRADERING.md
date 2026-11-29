@@ -1,6 +1,6 @@
 # Drift, oppgradering og avinstallasjon
 
-Utkast for kandidat 17sync1. Ikke bruk prøvemaskinens private hjelpeskript som generelle installasjonsverktøy.
+Utkast for kandidat 19 (oppgradering fra 18 er ikke prøvd ennå). Ikke bruk prøvemaskinens private hjelpeskript som generelle installasjonsverktøy.
 
 ## Før oppgradering
 
@@ -9,7 +9,7 @@ Lukk GUI-vinduene for oppsettene som berøres. Ta kontrollert sikkerhetskopi av 
 Installer bare de verifiserte pakkene for den aktuelle utgivelsen. Kandidatens eksempel, fra mappen med pakkene:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat-candidate-r18.deb ./gutochat-driver-r4.deb
+sudo apt-get --no-remove install ./gutochat-candidate-r19c.deb ./gutochat-driver-r4.deb
 ```
 
 Ta med driveren bare hvis oppsettet bruker den og maskinen passer. Oppgraderingen stopper testoppsettene. Kontroller at pakkebehandleren ble ferdig uten feil før du gjenopptar. Ikke bruk gamle 13release1-/driver2-pakker; de hadde en kjent utpakkingsfeil.

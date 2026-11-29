@@ -4,7 +4,12 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
-EXPECTED_NODE = "!0400a3ac"
+try:
+    from app.map_publication_identity import load_identity as _load_map_identity
+except ImportError:  # imported from inside app/
+    from map_publication_identity import load_identity as _load_map_identity
+_MAP_IDENTITY = _load_map_identity()   # P08 28.11.2026: node and topic from the root-owned binding, not code
+EXPECTED_NODE = _MAP_IDENTITY.node_id
 VALID_READ_SOURCE = "existing_serial_interface_cached_state"
 TARGET_ARCHITECTURE = "NATIVE_MESHTASTIC_MQTT_CLIENT_PROXY_UPLINK_ONLY"
 
@@ -25,6 +30,7 @@ class DeviceProxyState:
         return (
             self.state_fresh
             and self.identity_match is True
+            and bool(EXPECTED_NODE)
             and (self.publisher_node_id or "").lower() == EXPECTED_NODE.lower()
             and self.read_source == VALID_READ_SOURCE
         )

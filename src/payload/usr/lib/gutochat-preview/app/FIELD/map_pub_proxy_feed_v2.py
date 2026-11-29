@@ -8,8 +8,13 @@ from typing import Any, Mapping, Optional
 import base64, json
 
 SCHEMA = "gutochat.map_pub.proxy_feed.v2"
-EXPECTED_NODE = "!0400a3ac"
-EXPECTED_ROOT = "msh/EU_868/NO/Østlandet"
+try:
+    from app.map_publication_identity import load_identity as _load_map_identity
+except ImportError:  # imported from inside app/
+    from map_publication_identity import load_identity as _load_map_identity
+_MAP_IDENTITY = _load_map_identity()   # P08 28.11.2026: node and topic from the root-owned binding, not code
+EXPECTED_NODE = _MAP_IDENTITY.node_id
+EXPECTED_ROOT = _MAP_IDENTITY.root_topic
 SECRET_TOKENS = ("password","passwd","username","wifi_psk","psk","token","secret","credential")
 ALLOWED_TYPES = {"CONNECTION_STATE", "MQTT_CLIENT_PROXY_PUBLISH"}
 
@@ -29,6 +34,8 @@ def _contains_secret_key(value: Any) -> bool:
     return False
 
 def validate_topic(topic: str, root: str = EXPECTED_ROOT, node: str = EXPECTED_NODE) -> None:
+    if not root or not node:
+        raise FeedRejected("MAP_PUBLICATION_IDENTITY_NOT_CONFIGURED")
     if not topic or "\x00" in topic or "+" in topic or "#" in topic:
         raise FeedRejected("TOPIC_INVALID")
     prefix = root.rstrip("/") + "/"
@@ -91,7 +98,7 @@ class ProxyFeedRecord:
             raise FeedRejected("SEQUENCE_INVALID")
         if self.record_type not in ALLOWED_TYPES:
             raise FeedRejected("RECORD_TYPE_NOT_ALLOWED")
-        if self.publisher_node_id.lower() != EXPECTED_NODE.lower():
+        if not EXPECTED_NODE or self.publisher_node_id.lower() != EXPECTED_NODE.lower():
             raise FeedRejected("PUBLISHER_ID_INVALID")
         if not isinstance(self.payload, Mapping):
             raise FeedRejected("PAYLOAD_NOT_MAPPING")

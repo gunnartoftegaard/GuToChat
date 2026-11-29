@@ -1,6 +1,6 @@
 # Installere prøveutgaven
 
-Veiledning for kandidat 18docs1 (ikke installert ennå) med driver 4. Materialet er klargjort lokalt; offentlig nedlasting er ikke opprettet.
+Veiledning for kandidat 19 (ikke installert ennå) med driver 4. Materialet er klargjort lokalt; offentlig nedlasting er ikke opprettet.
 
 ## Det du trenger
 
@@ -13,7 +13,7 @@ Du trenger ingen Waveshare-, Meshtastic- eller RTL-SDR-enhet for å installere o
 Bruk bare pakker med kontrollsummer fra den samme utgivelsen. Åpne Terminal i mappen der den kontrollerte pakken ligger, og kjør:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat-candidate-r18.deb
+sudo apt-get --no-remove install ./gutochat-candidate-r19c.deb
 ```
 
 Kommandoen er for denne kandidatens filnavn. Skriv ditt eget administratorpassord lokalt. Pakkebehandleren kan hente oppførte systemavhengigheter fra operativsystemets pakkekilder. Avbryt og undersøk hvis den foreslår uventet fjerning eller andre store endringer. Ikke kopier interne testhjelpere eller driftsdatabaser til en ny installasjon.

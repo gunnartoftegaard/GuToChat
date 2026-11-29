@@ -805,6 +805,13 @@ class AprsLiveRuntime:
             self._stats["stop_requested"] = True
 
 
+def _required_float(config: dict[str, object], key: str) -> float:
+    """The station's own position for the APRS-IS filter: always explicit, never a built-in default."""
+    if config.get(key) in (None, ""):
+        raise ValueError(f"APRS live ingest requires explicit {key}")
+    return float(config[key])
+
+
 def build_aprs_live_runtime_from_config(
     config: dict[str, object],
     *,
@@ -837,8 +844,8 @@ def build_aprs_live_runtime_from_config(
     runtime_config = AprsLiveRuntimeConfig(
         database_path=aprs_db,
         login=str(config.get("map_aprs_live_login", "")),
-        latitude=float(config.get("map_aprs_live_latitude", 0.0)),
-        longitude=float(config.get("map_aprs_live_longitude", 0.0)),
+        latitude=_required_float(config, "map_aprs_live_latitude"),
+        longitude=_required_float(config, "map_aprs_live_longitude"),
         radius_km=float(config.get("map_aprs_live_radius_km", 200.0)),
         host=str(config.get("map_aprs_live_host", "euro.aprs2.net")),
         port=int(config.get("map_aprs_live_port", 14580)),

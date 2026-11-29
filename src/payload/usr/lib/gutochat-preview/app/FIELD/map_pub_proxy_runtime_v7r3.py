@@ -20,6 +20,7 @@ from app.map_pub_proxy_controller_v3 import ProxyController
 from app.map_pub_proxy_feed_v3 import ProxyFeedRecord
 from app.map_pub_proxy_runtime_v5 import ArmSourceIdentity, ProcessArmInterlock, read_arm_source_identity, replace_gate_armed
 from app.map_pub_host_runtime_status_v1 import HostRuntimeStatusPublisher
+from app.map_publication_identity import load_identity as _load_map_identity
 
 MAX_FEED_BUFFER=1024*1024
 
@@ -162,11 +163,13 @@ def run_feed_session(feed_socket,controller,expected_node,process_arm_interlock,
             if rec.record_type=="CONNECTION_STATE": monitor.poll(force=True)
 
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument("--feed-socket",required=True); ap.add_argument("--credential-name",default="map-pub-host-credentials-v1.json"); ap.add_argument("--arm-name",default="MAP_PUB_PROXY_ARMED"); ap.add_argument("--arm-source-path",default="/etc/gutochat/MAP_PUB_PROXY_ARMED"); ap.add_argument("--broker",default="mqtt.868.no"); ap.add_argument("--port",type=int,default=1883); ap.add_argument("--node",default="!0400a3ac"); ap.add_argument("--production-network-enable",action="store_true"); ap.add_argument("--reconnect-delay",type=float,default=2.0); ap.add_argument("--state-poll-interval",type=float,default=0.5); ap.add_argument("--arm-poll-interval",type=float,default=0.5); ap.add_argument("--control-timeout",type=float,default=1.0); ap.add_argument("--runtime-status-path",default="/run/gutochat-map-pub/map-pub-host-runtime-status-v1.json"); a=ap.parse_args()
+    ident=_load_map_identity()   # P08 28.11.2026: node, broker, topic from the root-owned binding
+    ap=argparse.ArgumentParser(); ap.add_argument("--feed-socket",required=True); ap.add_argument("--credential-name",default="map-pub-host-credentials-v1.json"); ap.add_argument("--arm-name",default="MAP_PUB_PROXY_ARMED"); ap.add_argument("--arm-source-path",default="/etc/gutochat/MAP_PUB_PROXY_ARMED"); ap.add_argument("--broker",default=ident.broker); ap.add_argument("--port",type=int,default=ident.port); ap.add_argument("--node",default=ident.node_id); ap.add_argument("--production-network-enable",action="store_true"); ap.add_argument("--reconnect-delay",type=float,default=2.0); ap.add_argument("--state-poll-interval",type=float,default=0.5); ap.add_argument("--arm-poll-interval",type=float,default=0.5); ap.add_argument("--control-timeout",type=float,default=1.0); ap.add_argument("--runtime-status-path",default="/run/gutochat-map-pub/map-pub-host-runtime-status-v1.json"); a=ap.parse_args()
     if not a.production_network_enable: raise SystemExit("FAIL_CLOSED_PRODUCTION_NETWORK_NOT_EXPLICITLY_ENABLED")
+    if not ident.ready: raise SystemExit("FAIL_CLOSED_MAP_PUBLICATION_IDENTITY_"+ident.error)
     credential_path=resolve_systemd_credential(a.credential_name); arm_path=resolve_systemd_credential(a.arm_name)
     cred=load_credentials(credential_path,expected_node=a.node,expected_broker=a.broker,expected_port=a.port,require_secure_metadata=False)
-    process_arm=build_process_arm_interlock(arm_path,a.arm_source_path,a.node,a.broker,"msh/EU_868/NO/Østlandet",poll_interval=a.arm_poll_interval,require_source_secure_metadata=True)
+    process_arm=build_process_arm_interlock(arm_path,a.arm_source_path,a.node,a.broker,ident.root_topic,poll_interval=a.arm_poll_interval,require_source_secure_metadata=True)
     host_status=HostRuntimeStatusPublisher(a.runtime_status_path)
     host_status.update_from_interlock(process_arm,None,force=True)
     broker=PublishOnlyMQTT311(cred.broker,cred.port,cred.username,cred.password,tls=False); base_gate=HostProxyGate(True,True,True,True,True,True)

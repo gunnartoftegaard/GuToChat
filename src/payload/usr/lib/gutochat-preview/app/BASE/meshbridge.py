@@ -80,7 +80,10 @@ from protocol import (
 LOG = logging.getLogger("meshbridge")
 BROADCAST_NUM = 0xFFFFFFFF
 APP_VERSION = "2.5.0-beta5"
-MAP_PUBLICATION_CONTROL_NODE_ID = "!0400a3ac"
+from app.map_publication_identity import load_identity as _load_map_identity
+# P08 28.11.2026: the node that may publish comes from the root-owned binding, never from code. The binding
+# is read again (with its trust checks) for every control operation; a later change needs a restart.
+MAP_PUBLICATION_CONTROL_NODE_ID = _load_map_identity().node_id
 MAP_PUBLICATION_BINDING_PATH = Path("/etc/gutochat/map-publication-binding-v1.json")
 MAP_PUBLICATION_BINDING_SCHEMA = "gutochat.map.publication.binding.v1"
 MAP_PUBLICATION_BINDING_NETWORK = "mesh868"

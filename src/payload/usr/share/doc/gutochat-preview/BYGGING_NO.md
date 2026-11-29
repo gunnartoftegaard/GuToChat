@@ -1,4 +1,4 @@
-# Bygge kandidat 18 fra kilde
+# Bygge kandidat 19 fra kilde
 
 Kjør fra denne kladdens rot med Python 3 og en ny utmappe utenfor kladden:
 
@@ -8,9 +8,17 @@ python3 tools/build_project.py --output-dir /path/to/new-output-directory
 
 Verktøyet kontrollerer `src/FILES.json`, filmoduser og bygger Debian-arkivet med
 eksplisitte mapper. Det installerer ingenting og kompilerer ikke native driverbiblioteker.
-Forventet fil: `gutochat-candidate-r18.deb`.
+Forventet fil: `gutochat-candidate-r19c.deb`.
 
 SHA-256: see / se SHA256SUMS in the release assets / utgivelsesvedleggene.
+
+Innholdet i pakken er reproduserbart. Én byte i gzip-hodet (OS-feltet) avhenger av
+Python-versjonen, så sha256 for `.deb` kan avvike med en annen Python. Sammenlign da
+de utpakkede `control.tar`- og `data.tar`-arkivene.
+
+Innholdet i pakken er reproduserbart. Én byte i gzip-hodet (OS-feltet) avhenger av
+Python-versjonen, så sha256 for `.deb` kan avvike med en annen Python. Sammenlign da
+de utpakkede `control.tar`- og `data.tar`-arkivene.
 
 Den samsvarende kilde-/byggpakken har også driverens hjul- og kildearkiver,
 protokolldefinisjoner, libyaml-/Google Protobuf-kilder, notices og byggeoppskrifter.

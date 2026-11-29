@@ -17,11 +17,13 @@ import time
 from typing import Callable
 
 from aprs_igate_credential_v1 import CredentialError, load_systemd_credential
+import station_identity
 
 PROBE_VERSION = "gutochat.aprs.igate.c4.4.login-probe.v1"
-ENDPOINT_HOST = "euro.aprs2.net"
-ENDPOINT_PORT = 14580
-IGATE_CALL = "N0CALL"
+STATION = station_identity.load_station()
+ENDPOINT_HOST = STATION.aprs_is_host
+ENDPOINT_PORT = STATION.aprs_is_port
+IGATE_CALL = STATION.igate_call
 CLIENT_NAME = "GuToChat"
 CLIENT_VERSION = "2.5.0-beta4"
 CREDENTIAL_NAME = "aprs-is-passcode"
@@ -60,7 +62,7 @@ class ProbeResult:
 def _login_line(passcode: str) -> bytes:
     call = IGATE_CALL.strip().upper()
     if not CALL_RE.fullmatch(call):
-        raise ProbeError("INVALID_FIXED_IGATE_CALL")
+        raise ProbeError("INVALID_IGATE_CALL")
     text = str(passcode)
     if not PASS_RE.fullmatch(text) or not (0 <= int(text, 10) <= 32767):
         raise ProbeError("INVALID_CREDENTIAL_FORMAT")
@@ -216,8 +218,13 @@ def main() -> int:
     if len(sys.argv) != 1:
         print("C44_ARGUMENTS_FORBIDDEN", flush=True)
         return 2
+    if not STATION.ready:
+        print(f"C44_IDENTITY_ERROR={STATION.error}", flush=True)
+        return 3
     try:
         passcode = load_systemd_credential(CREDENTIAL_NAME)
+        if not station_identity.passcode_matches(STATION.callsign, passcode):
+            raise CredentialError("PASSCODE_CALLSIGN_MISMATCH")
         result = _connect_login_only(passcode=passcode)
     except CredentialError as exc:
         print(f"C44_CREDENTIAL_ERROR={exc}", flush=True)

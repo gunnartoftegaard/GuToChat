@@ -21,11 +21,12 @@ import json
 import os
 import re
 import secrets
+import subprocess
 import time
 import uuid
 import zlib
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 
 LC2_PREFIX = "~LC2|"
 LC3_PREFIX = "~L3|"
@@ -318,6 +319,33 @@ class AuthenticatedControl:
     key_id: str
     timestamp: int
     nonce: str
+    stale: bool = False
+
+
+# P08 22.11.2026: off-grid clock. Base and Field have no hardware clock; after a restart without network the
+# clock lags and every signed frame from the other side falls outside the 300 s window. When a frame's
+# signature is valid and its time is AHEAD of our clock by more than the window, the installed helper may
+# move our clock forward to that time (only without NTP, only forward; see gutochat-time-set). Without the
+# helper installed nothing changes. P07 remembers every consumed nonce, so a lagging clock does not open
+# replays.
+# Package (r19b): never use the reference installation's clock helper.
+CLOCK_HELPER = ""
+CLOCK_SYNC_MIN_INTERVAL_SECONDS = 60
+# P08 22.11.2026: a genuine, never-seen read-only status request whose sender's clock lags may still be answered.
+# The answer is signed with the receiver's time, so the sender's clock hook can move its clock forward from it.
+STALE_READONLY_MAX_SECONDS = 30 * 86400
+
+
+def default_clock_sync(stamp: int) -> bool:
+    """Ask the root helper to move the clock forward to ``stamp``. True when it reports SET."""
+    try:
+        result = subprocess.run(
+            ["/usr/bin/sudo", "-n", CLOCK_HELPER, "--epoch", str(int(stamp)), "--source", "peer-lc3"],
+            capture_output=True, text=True, timeout=15,
+        )
+        return result.returncode == 0 and '"result": "SET"' in (result.stdout or "")
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return False
 
 
 class ControlAuthenticator:
@@ -337,6 +365,8 @@ class ControlAuthenticator:
     AUTH_DOMAIN = LC3_AUTH_DOMAIN
     ENV_PREFIX = "GUTOCHAT_LC3_AUTH"
     REPLAY_NAMESPACE = ""
+    # P08: control frames never get a freshness exemption.
+    STALE_READONLY_COMMANDS: frozenset[str] = frozenset()
 
     def __init__(
         self,
@@ -347,6 +377,7 @@ class ControlAuthenticator:
         require_authenticated: bool = False,
         max_skew_seconds: int = LC3_AUTH_MAX_SKEW_SECONDS,
         replay_store: ReplayStore | None = None,
+        clock_sync: Callable[[int], bool] | None = None,
     ) -> None:
         if key is None and (send_authenticated or require_authenticated):
             raise ValueError(
@@ -363,6 +394,10 @@ class ControlAuthenticator:
         self.max_skew_seconds = max(30, int(max_skew_seconds))
         self.replay_store = replay_store
         self._seen: dict[tuple[str, str], int] = {}
+        if clock_sync is None and os.path.exists(CLOCK_HELPER):
+            clock_sync = default_clock_sync
+        self.clock_sync = clock_sync
+        self._clock_sync_at: float | None = None
 
     @staticmethod
     def _env_true(value: str | None) -> bool:
@@ -556,7 +591,26 @@ class ControlAuthenticator:
             raise ValueError("LC3-autentisering feilet")
 
         current = int(time.time()) if now is None else int(now)
-        if check_freshness and abs(current - stamp) > self.max_skew_seconds:
+        if (check_freshness and now is None and self.clock_sync is not None
+                and stamp - current > self.max_skew_seconds
+                and (self._clock_sync_at is None
+                     or time.monotonic() - self._clock_sync_at >= CLOCK_SYNC_MIN_INTERVAL_SECONDS)):
+            # Authentic frame from the other side, and our clock is behind: try to move it forward.
+            self._clock_sync_at = time.monotonic()
+            try:
+                self.clock_sync(stamp)
+            except Exception:
+                pass
+            current = int(time.time())
+        stale = False
+        if (check_freshness and check_replay and self.STALE_READONLY_COMMANDS
+                and self.replay_store is not None
+                and self.max_skew_seconds < current - stamp <= STALE_READONLY_MAX_SECONDS):
+            # P08: the sender's clock lags. A read-only status request may still be answered once; the nonce
+            # is recorded as usual (P07 keeps it forever), and the answer carries our time.
+            parsed = parse_control(inner)
+            stale = bool(parsed) and parsed.get("command") in self.STALE_READONLY_COMMANDS
+        if check_freshness and not stale and abs(current - stamp) > self.max_skew_seconds:
             raise ValueError("LC3-auth-rammen er utenfor tidsvinduet")
         if check_replay:
             if self.replay_store is not None:
@@ -565,7 +619,7 @@ class ControlAuthenticator:
                     replay_key_id,
                     nonce,
                     stamp,
-                    current_epoch=current,
+                    current_epoch=stamp if stale else current,
                     max_skew_seconds=self.max_skew_seconds,
                 )
                 if not accepted:
@@ -579,7 +633,7 @@ class ControlAuthenticator:
                 if cache_key in self._seen:
                     raise ValueError("LC3-auth replay avvist")
                 self._seen[cache_key] = stamp
-        return AuthenticatedControl(inner, key_id, stamp, nonce)
+        return AuthenticatedControl(inner, key_id, stamp, nonce, stale)
 
     def encode_outbound(self, text: str) -> str:
         if self.send_authenticated:
@@ -612,6 +666,9 @@ class StatusAuthenticator(ControlAuthenticator):
     AUTH_DOMAIN = LC3_STATUS_AUTH_DOMAIN
     ENV_PREFIX = "GUTOCHAT_LC3_STATUS_AUTH"
     REPLAY_NAMESPACE = "status:"
+    # P08: only the read-only status request may be answered when the sender's clock lags.
+    # Package (r19b): no permanent nonce journal (P07) here, so no stale-status exception.
+    STALE_READONLY_COMMANDS: frozenset[str] = frozenset()
 
 
 def _route_encode(route: str) -> str:

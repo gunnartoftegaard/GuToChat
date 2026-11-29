@@ -11,7 +11,8 @@ from typing import Callable, Optional
 from meshtastic.serial_interface import SerialInterface as _MeshtasticSerialInterface
 from app.map_pub_proxy_feed_v3 import ProxyFeedRecord
 
-EXPECTED_NODE="!0400a3ac"
+from app.map_publication_identity import load_identity as _load_map_identity
+EXPECTED_NODE = _load_map_identity().node_id   # P08 28.11.2026: from the root-owned binding, not code
 DEFAULT_SOCKET="/run/gutochat/map-pub-proxy-feed.sock"
 
 def proxy_message_to_record(proxy, *, generation:str, sequence:int, publisher_node_id:str)->ProxyFeedRecord:

@@ -1,6 +1,6 @@
 # Operation, upgrades and removal
 
-Guide for candidate18docs1. Private test-machine helper scripts are not general installation tools.
+Guide for candidate 19. Private test-machine helper scripts are not general installation tools.
 
 ## Before upgrading
 
@@ -9,7 +9,7 @@ Close affected GUI windows. Back up program versions, settings, radio registrati
 Install only verified packages for the intended release. Candidate example, from their directory:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat-candidate-r18.deb ./gutochat-driver-r4.deb
+sudo apt-get --no-remove install ./gutochat-candidate-r19c.deb ./gutochat-driver-r4.deb
 ```
 
 Include the driver only when used and compatible with the machine. The upgrade stops the trial setups. Check that package installation completed successfully before resuming. Do not use the old 13release1/driver2 packages; they had a known unpacking failure.
@@ -32,6 +32,6 @@ Replace the final word with `field` when needed. Check status, retained messages
 sudo apt-get remove gutochat-preview
 ```
 
-Removal/reinstall retention was tested with the earlier 12radio6 candidate. A complete new removal/reinstall trial has not been performed for candidate 18. Candidate 18 upgrade retention of settings and both databases was verified, as described in the [release notes](RELEASE_NOTES.md). Do not manually delete data directories, use purge/autoremove or downgrade blindly as a routine repair.
+Removal/reinstall retention was tested with the earlier 12radio6 candidate. For candidate 19, removal with `apt-get remove`, reinstall and "Resume" were tested on a separate test account, and upgrade retention of settings and both databases was verified, as described in the [release notes](RELEASE_NOTES.md). `apt-get purge` also keeps settings and data. Do not manually delete data directories, use purge/autoremove or downgrade blindly as a routine repair.
 
 Settings: `/etc/gutochat-preview/`. Role data: `/var/lib/gutochat-preview/data/base/` and `/var/lib/gutochat-preview/data/field/`. These may contain private information; do not attach them to public GitHub issues or source distributions.

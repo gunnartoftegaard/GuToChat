@@ -1,6 +1,6 @@
 # Operation, upgrades and removal
 
-Draft for candidate 17sync1. Private test-machine helper scripts are not general installation tools.
+Draft for candidate 19 (upgrade from 18 not yet tested). Private test-machine helper scripts are not general installation tools.
 
 ## Before upgrading
 
@@ -9,7 +9,7 @@ Close affected GUI windows. Back up program versions, settings, radio registrati
 Install only verified packages for the intended release. Candidate example, from their directory:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat-candidate-r18.deb ./gutochat-driver-r4.deb
+sudo apt-get --no-remove install ./gutochat-candidate-r19c.deb ./gutochat-driver-r4.deb
 ```
 
 Include the driver only when used and compatible with the machine. The upgrade stops the trial setups. Check that package installation completed successfully before resuming. Do not use the old 13release1/driver2 packages; they had a known unpacking failure.

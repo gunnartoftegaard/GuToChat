@@ -1,6 +1,6 @@
 # Installere prøveutgaven
 
-Veiledning for kandidat18docs1 med driver4. Oppgradering og ACK/svar-prøven på433MHz er bestått på den oppgitte testplattformen. Last ned pakker og tilhørende kilder fra [prøveutgivelsen](https://github.com/gunnartoftegaard/GuToChat/releases/tag/v2.5.0-preview18).
+Veiledning for kandidat 19 med driver 4. Oppgradering, ren installasjon, avinstallasjon og ACK/svar-prøven på 433 MHz er bestått på den oppgitte testplattformen. Last ned pakker og tilhørende kilder fra [prøveutgivelsen](https://github.com/gunnartoftegaard/GuToChat/releases/tag/v2.5.0-preview19).
 
 ## Det du trenger
 
@@ -10,7 +10,7 @@ Du trenger ingen Waveshare-, Meshtastic- eller RTL-SDR-enhet for å installere o
 
 ## Last ned og kontroller filene
 
-Hent `gutochat-candidate-r18.deb` og `SHA256SUMS` fra samme prøveutgivelse.
+Hent `gutochat-candidate-r19c.deb` og `SHA256SUMS` fra samme prøveutgivelse.
 Hent også `gutochat-driver-r4.deb` hvis du skal bruke Meshtastic på arm64 med
 Python 3.13. Kilde-/byggearkivet er tilgjengelig i den samme utgivelsen.
 Lagre filene i én mappe. Åpne Terminal i denne mappen på Linux og kjør:
@@ -30,7 +30,7 @@ det er ikke en uavhengig signaturkontroll.
 Bruk bare pakker med kontrollsummer fra den samme utgivelsen. Åpne Terminal i mappen der den kontrollerte pakken ligger, og kjør:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat-candidate-r18.deb
+sudo apt-get --no-remove install ./gutochat-candidate-r19c.deb
 ```
 
 Kommandoen er for denne kandidatens filnavn. Skriv ditt eget administratorpassord lokalt. Pakkebehandleren kan hente oppførte systemavhengigheter fra operativsystemets pakkekilder. Avbryt og undersøk hvis den foreslår uventet fjerning eller andre store endringer. Ikke kopier interne testhjelpere eller driftsdatabaser til en ny installasjon.

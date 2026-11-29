@@ -1,6 +1,6 @@
 # Installing the preview
 
-Guide for candidate18docs1 and driver4. Upgrade and the 433-MHz ACK/reply trial passed on the documented test platform. Download the packages and matching sources from the [prerelease](https://github.com/gunnartoftegaard/GuToChat/releases/tag/v2.5.0-preview18).
+Guide for candidate 19 and driver 4. Upgrade, clean install, removal and the 433-MHz ACK/reply trial passed on the documented test platform. Download the packages and matching sources from the [prerelease](https://github.com/gunnartoftegaard/GuToChat/releases/tag/v2.5.0-preview19).
 
 ## Requirements
 
@@ -10,7 +10,7 @@ No Waveshare, Meshtastic or RTL-SDR device is required to install and open the c
 
 ## Download and verify the files
 
-Get `gutochat-candidate-r18.deb` and `SHA256SUMS` from the same prerelease.
+Get `gutochat-candidate-r19c.deb` and `SHA256SUMS` from the same prerelease.
 Also get `gutochat-driver-r4.deb` if you will use Meshtastic on arm64 with
 Python 3.13. The matching source/build archive is available in the same release.
 Save the files in one directory. Open Terminal in that directory on Linux:
@@ -30,7 +30,7 @@ signature verification.
 Use packages and verified checksums from the same release. Open Terminal in the directory containing the verified package:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat-candidate-r18.deb
+sudo apt-get --no-remove install ./gutochat-candidate-r19c.deb
 ```
 
 This filename belongs to the current candidate. Enter your own administrator password locally. The package manager may obtain declared system dependencies from the operating system's repositories. Investigate unexpected removals or major unrelated changes. Do not copy internal test helpers or production databases into a fresh installation.

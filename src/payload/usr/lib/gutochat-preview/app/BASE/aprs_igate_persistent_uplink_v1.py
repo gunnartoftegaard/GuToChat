@@ -5,12 +5,12 @@ This module is designed for later persistent APRS-IS receive-iGate operation,
 but C5.1 itself is isolated/mock-only validation.
 
 Hard invariants:
-- fixed APRS-IS endpoint euro.aprs2.net:14580 and login N0CALL;
+- one APRS-IS endpoint and the station's iGate login, both from station_identity (configuration);
 - systemd credential only; no CLI configuration;
 - verified login before every outbox claim;
 - at most one claimed row in flight;
 - arm marker checked before connect, before claim, and immediately before send;
-- receive-only qAO,N0CALL wire revalidation before every payload send;
+- receive-only qAO,<iGate call> wire revalidation before every payload send;
 - APRS-IS inbound packet lines are discarded, never routed;
 - startup residual sending rows become delivery_unknown;
 - ambiguous payload send becomes delivery_unknown and is never auto-retried;
@@ -45,11 +45,13 @@ from aprs_igate_policy_v1_rev2 import (
 )
 from aprs_igate_provenance_v1 import measure_runtime_provenance
 from aprs_igate_uplink_lease_v1 import WORKER_LOCK, WorkerLeaseHeld, worker_lease
+import station_identity
 
 PERSISTENT_VERSION = "gutochat.aprs.igate.c5.1.persistent-uplink.v1"
-ENDPOINT_HOST = "euro.aprs2.net"
-ENDPOINT_PORT = 14580
-IGATE_CALL = "N0CALL"
+STATION = station_identity.load_station()
+ENDPOINT_HOST = STATION.aprs_is_host
+ENDPOINT_PORT = STATION.aprs_is_port
+IGATE_CALL = STATION.igate_call
 CLIENT_NAME = "GuToChat"
 CLIENT_VERSION = "2.5.0-beta4"
 CREDENTIAL_NAME = "aprs-is-passcode"
@@ -113,7 +115,7 @@ def _utcnow() -> datetime:
 
 def _login_line(passcode: str) -> bytes:
     if not CALL_RE.fullmatch(IGATE_CALL):
-        raise PersistentError("INVALID_FIXED_IGATE_CALL")
+        raise PersistentError("INVALID_IGATE_CALL")
     text = str(passcode)
     if not PASS_RE.fullmatch(text) or not (0 <= int(text, 10) <= 32767):
         raise PersistentError("INVALID_CREDENTIAL_FORMAT")
@@ -665,8 +667,13 @@ def main() -> int:
     if len(sys.argv) != 1:
         print("C51_ARGUMENTS_FORBIDDEN", flush=True)
         return 2
+    if not STATION.ready:
+        print(f"C51_IDENTITY_ERROR={STATION.error}", flush=True)
+        return 3
     try:
         passcode = load_systemd_credential(CREDENTIAL_NAME)
+        if not station_identity.passcode_matches(STATION.callsign, passcode):
+            raise CredentialError("PASSCODE_CALLSIGN_MISMATCH")
         worker = PersistentWorker(passcode=passcode)
         passcode = ""
         summary = worker.run()

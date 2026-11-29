@@ -26,7 +26,7 @@ from aprs_igate_policy_v1_rev2 import (
 
 DIREWOLF_BINARY = Path('/usr/bin/direwolf')
 DIREWOLF_CONFIG = Path('/etc/gutochat/direwolf-a2-rtl-rx-only.conf')
-APP = Path('/var/lib/gutochat-preview/legacy-disabled/lorachat-v2/app')
+APP = Path(__file__).absolute().parent
 PARSER = APP / 'a2_ingress_parser_v1.py'
 ADAPTER = APP / 'a2_adapter_process_v1_rev3.py'
 DPKG_QUERY = Path('/usr/bin/dpkg-query')

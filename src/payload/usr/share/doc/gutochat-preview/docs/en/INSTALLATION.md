@@ -1,6 +1,6 @@
 # Installing the preview
 
-Guide for candidate 18docs1 (not installed yet) and driver 4. Material is prepared locally; no public download has been created.
+Guide for candidate 19 (not installed yet) and driver 4. Material is prepared locally; no public download has been created.
 
 ## Requirements
 
@@ -13,7 +13,7 @@ No Waveshare, Meshtastic or RTL-SDR device is required to install and open the c
 Use packages and verified checksums from the same release. Open Terminal in the directory containing the verified package:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat-candidate-r18.deb
+sudo apt-get --no-remove install ./gutochat-candidate-r19c.deb
 ```
 
 This filename belongs to the current candidate. Enter your own administrator password locally. The package manager may obtain declared system dependencies from the operating system's repositories. Investigate unexpected removals or major unrelated changes. Do not copy internal test helpers or production databases into a fresh installation.

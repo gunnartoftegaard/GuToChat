@@ -26,7 +26,9 @@ from app.map_pub_proxy_contract_v2 import DeviceProxyState, HostProxyGate
 from app.map_pub_proxy_controller_v2 import ProxyController
 from app.map_pub_proxy_feed_v2 import ProxyFeedRecord
 
-EXPECTED_ROOT = "msh/EU_868/NO/Østlandet"
+from app.map_publication_identity import load_identity as _load_map_identity
+_MAP_IDENTITY = _load_map_identity()   # P08 28.11.2026: node, broker, topic from the binding, not code
+EXPECTED_ROOT = _MAP_IDENTITY.root_topic
 MAX_FEED_BUFFER = 1024 * 1024
 
 
@@ -366,9 +368,9 @@ def main():
     ap.add_argument("--credential-name", default="map-pub-host-credentials-v1.json")
     ap.add_argument("--arm-name", default="MAP_PUB_PROXY_ARMED")
     ap.add_argument("--arm-source-path", default="/etc/gutochat/MAP_PUB_PROXY_ARMED")
-    ap.add_argument("--broker", default="mqtt.868.no")
-    ap.add_argument("--port", type=int, default=1883)
-    ap.add_argument("--node", default="!0400a3ac")
+    ap.add_argument("--broker", default=_MAP_IDENTITY.broker)
+    ap.add_argument("--port", type=int, default=_MAP_IDENTITY.port)
+    ap.add_argument("--node", default=_MAP_IDENTITY.node_id)
     ap.add_argument("--production-network-enable", action="store_true")
     ap.add_argument("--reconnect-delay", type=float, default=2.0)
     ap.add_argument("--state-poll-interval", type=float, default=0.5)
@@ -378,6 +380,8 @@ def main():
 
     if not args.production_network_enable:
         raise SystemExit("FAIL_CLOSED_PRODUCTION_NETWORK_NOT_EXPLICITLY_ENABLED")
+    if not _MAP_IDENTITY.ready:
+        raise SystemExit("FAIL_CLOSED_MAP_PUBLICATION_IDENTITY_" + _MAP_IDENTITY.error)
     if args.state_poll_interval <= 0:
         raise SystemExit("FAIL_CLOSED_STATE_POLL_INTERVAL_INVALID")
     if args.arm_poll_interval <= 0:

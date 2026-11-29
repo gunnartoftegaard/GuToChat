@@ -1,6 +1,6 @@
 # Drift, oppgradering og avinstallasjon
 
-Veiledning for kandidat18docs1. Ikke bruk prøvemaskinens private hjelpeskript som generelle installasjonsverktøy.
+Veiledning for kandidat 19. Ikke bruk prøvemaskinens private hjelpeskript som generelle installasjonsverktøy.
 
 ## Før oppgradering
 
@@ -9,7 +9,7 @@ Lukk GUI-vinduene for oppsettene som berøres. Ta kontrollert sikkerhetskopi av 
 Installer bare de verifiserte pakkene for den aktuelle utgivelsen. Kandidatens eksempel, fra mappen med pakkene:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat-candidate-r18.deb ./gutochat-driver-r4.deb
+sudo apt-get --no-remove install ./gutochat-candidate-r19c.deb ./gutochat-driver-r4.deb
 ```
 
 Ta med driveren bare hvis oppsettet bruker den og maskinen passer. Oppgraderingen stopper testoppsettene. Kontroller at pakkebehandleren ble ferdig uten feil før du gjenopptar. Ikke bruk gamle 13release1-/driver2-pakker; de hadde en kjent utpakkingsfeil.
@@ -32,6 +32,6 @@ Bytt siste ord til `field` ved behov. Kontroller Systemstatus, bevarte meldinger
 sudo apt-get remove gutochat-preview
 ```
 
-Databevaring ved fjerning og reinstallasjon ble prøvd på den tidligere 12radio6-kandidaten. Det er ikke gjort en ny full fjerne-/reinstallasjonsprøve av kandidat 18. Kandidat 18s oppgraderingsbevaring av innstillinger og begge databaser er kontrollert, som beskrevet i [versjonsnotatene](VERSJONSNOTATER.md). Ikke slett datamapper manuelt, bruk purge, autoremove eller blind nedgradering som standard feilretting.
+Databevaring ved fjerning og reinstallasjon ble prøvd på den tidligere 12radio6-kandidaten. For kandidat 19 er fjerning med `apt-get remove`, reinstallasjon og «Gjenoppta» prøvd på en egen testkonto, og oppgraderingsbevaring av innstillinger og begge databaser er kontrollert, som beskrevet i [versjonsnotatene](VERSJONSNOTATER.md). Også `apt-get purge` beholder innstillinger og data. Ikke slett datamapper manuelt, bruk purge, autoremove eller blind nedgradering som standard feilretting.
 
 Innstillinger: `/etc/gutochat-preview/`. Rolledata: `/var/lib/gutochat-preview/data/base/` og `/var/lib/gutochat-preview/data/field/`. Disse kan inneholde privat informasjon og skal ikke legges i en offentlig GitHub-feilmelding eller kildepakke.

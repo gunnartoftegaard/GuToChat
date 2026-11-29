@@ -1,4 +1,4 @@
-# Build candidate 18 from source
+# Build candidate 19 from source
 
 Run from this draft root with Python 3 and a new output directory outside the draft:
 
@@ -8,9 +8,17 @@ python3 tools/build_project.py --output-dir /path/to/new-output-directory
 
 The tool checks `src/FILES.json`, preserves modes and writes explicit directories
 in the Debian archive. It installs nothing and does not compile native driver libraries.
-Expected file: `gutochat-candidate-r18.deb`.
+Expected file: `gutochat-candidate-r19c.deb`.
 
 SHA-256: see / se SHA256SUMS in the release assets / utgivelsesvedleggene.
+
+Package contents are reproducible. One gzip header byte (the OS field) depends on
+the Python version, so the `.deb` sha256 can differ with another Python. Compare
+the decompressed `control.tar` and `data.tar` archives instead.
+
+Package contents are reproducible. One gzip header byte (the OS field) depends on
+the Python version, so the `.deb` sha256 can differ with another Python. Compare
+the decompressed `control.tar` and `data.tar` archives instead.
 
 The companion source/build kit also includes driver wheels/sdists, protocol
 definitions, libyaml/Google Protobuf sources, notices and upstream build recipes.
