@@ -2,12 +2,12 @@
   {
     "path": "debian/control",
     "mode": 420,
-    "sha256": "5962c7eb5980280388e781f3f23a0c4394dc81ae039820435a9a7305890ef593"
+    "sha256": "2a469bac71f0827585e3c4472c16fad03f6e3edeaa315d77064391b4bc8f0894"
   },
   {
     "path": "debian/md5sums",
     "mode": 420,
-    "sha256": "3c2bc2ce97124ba0b496ec6aed11808bdd2fedad534f29e78cb85d213aebf5af"
+    "sha256": "5e8c1779be94388e62e96258f29163868aba7f722a64a06cf704450c5346fc8f"
   },
   {
     "path": "debian/postinst",
@@ -517,7 +517,7 @@
   {
     "path": "payload/usr/lib/gutochat-preview/app/BASE/meshbridge.py",
     "mode": 420,
-    "sha256": "1c82518c62fbf2ab44c8421614507b498ac007610e2a4dfd12e0af331e39e87d"
+    "sha256": "8a93cc32add4d4df55000855db8c1e7802947bb83a9bf70a77dd6d1705dabe73"
   },
   {
     "path": "payload/usr/lib/gutochat-preview/app/BASE/message_store.py",
@@ -557,7 +557,7 @@
   {
     "path": "payload/usr/lib/gutochat-preview/app/BASE/position_store.py",
     "mode": 420,
-    "sha256": "749d4c10e782dfe9877135bed1e6710d21de75a021504b02bf47e7ae7197c9f9"
+    "sha256": "596ea44997861e79df7a371201cf457dedfe48c8e3be5fc68874fa19639e161b"
   },
   {
     "path": "payload/usr/lib/gutochat-preview/app/BASE/preflight.py",
@@ -582,7 +582,7 @@
   {
     "path": "payload/usr/lib/gutochat-preview/app/BASE/protocol.py",
     "mode": 420,
-    "sha256": "61efd029697802972893052536146203bcb57066087b5b913f51a929b37c7f6c"
+    "sha256": "73e778bb1a1276053395b2a5bbcd00f85aac3ff78bdb299fda6d9071fafffcc0"
   },
   {
     "path": "payload/usr/lib/gutochat-preview/app/BASE/publication_binding.py",
@@ -832,7 +832,7 @@
   {
     "path": "payload/usr/lib/gutochat-preview/app/FIELD/lorachat.py",
     "mode": 420,
-    "sha256": "31bfc8fab5a1fee218f7ed9604648923464c130124a5626eefcd6d311b4e2a9d"
+    "sha256": "d6be0d6e479160d8c357aa31ae023b6500546c9f852bcde9da8afde6050cd540"
   },
   {
     "path": "payload/usr/lib/gutochat-preview/app/FIELD/lorad.py",
@@ -1022,7 +1022,7 @@
   {
     "path": "payload/usr/lib/gutochat-preview/app/FIELD/position_store.py",
     "mode": 420,
-    "sha256": "749d4c10e782dfe9877135bed1e6710d21de75a021504b02bf47e7ae7197c9f9"
+    "sha256": "596ea44997861e79df7a371201cf457dedfe48c8e3be5fc68874fa19639e161b"
   },
   {
     "path": "payload/usr/lib/gutochat-preview/app/FIELD/preflight.py",
@@ -1047,7 +1047,7 @@
   {
     "path": "payload/usr/lib/gutochat-preview/app/FIELD/protocol.py",
     "mode": 420,
-    "sha256": "61efd029697802972893052536146203bcb57066087b5b913f51a929b37c7f6c"
+    "sha256": "73e778bb1a1276053395b2a5bbcd00f85aac3ff78bdb299fda6d9071fafffcc0"
   },
   {
     "path": "payload/usr/lib/gutochat-preview/app/FIELD/publication_binding.py",
@@ -1342,12 +1342,12 @@
   {
     "path": "payload/usr/share/doc/gutochat-preview/BUILDING.md",
     "mode": 420,
-    "sha256": "ac365895a43bc61c4f955e54a94c86e3613b468572405a50b8c22d427499e5ec"
+    "sha256": "5be7eb5e4bb537c2c1b70c6ad95b2083f2d79395d0369ee45b7a8e78c3f89f35"
   },
   {
     "path": "payload/usr/share/doc/gutochat-preview/BYGGING_NO.md",
     "mode": 420,
-    "sha256": "e99c1e836e3e497f16dfa8e98793a4e49b47b31a0a2a1db99ab6c224035ab61a"
+    "sha256": "fc0b23329595a1d9bf1f316f26dc0e0e06065e023bb983e4e095ce3cdc9ef2e5"
   },
   {
     "path": "payload/usr/share/doc/gutochat-preview/LICENSE-MIT",
@@ -1372,12 +1372,12 @@
   {
     "path": "payload/usr/share/doc/gutochat-preview/README.md",
     "mode": 420,
-    "sha256": "68091798e8cb4bebfc3884ef835f3316d944e1605e4313335155dcf97b81ae6d"
+    "sha256": "97e7f104d0a6ead34e0f21e0929cc29cdf1d58f4592e522da7395094520a45ec"
   },
   {
     "path": "payload/usr/share/doc/gutochat-preview/README_NO.md",
     "mode": 420,
-    "sha256": "47fd974e9641b5565359ddbfd942b305db329af7e3c2c3458a012e4266576d69"
+    "sha256": "5dd775cef77147ef29f629cce9bf8ea518ec823506de4735181ad96b381ee8d5"
   },
   {
     "path": "payload/usr/share/doc/gutochat-preview/SUPPORT.md",
@@ -1410,19 +1410,24 @@
     "sha256": "f7ef3c4fb79630f9c884036882c6b07b5614c735e67ca046899b6527bc1da80a"
   },
   {
+    "path": "payload/usr/share/doc/gutochat-preview/docs/en/CANDIDATE20.md",
+    "mode": 420,
+    "sha256": "a9c0753f4c05ee30bcf34f590db3b20a0dc99c24325c0d95c47808c3d46433df"
+  },
+  {
     "path": "payload/usr/share/doc/gutochat-preview/docs/en/INSTALLATION.md",
     "mode": 420,
-    "sha256": "143770ce6bbab4235b36de20f5692cb9ab4e957fd1dd368646449d600c187654"
+    "sha256": "d0a3ca4fe2b9e0e795fd3e0298c1cbefcab8abcb8520d6f93cfb135d10b42e9d"
   },
   {
     "path": "payload/usr/share/doc/gutochat-preview/docs/en/OPERATION_AND_UPGRADES.md",
     "mode": 420,
-    "sha256": "ccb062d25ca9c8015b49c90c00ecece96e6b233e408aaa20260caf00639a7790"
+    "sha256": "73021447f8f2905cb8fa9bb5a756d29c20c709719918dcfbfd29fa20115571da"
   },
   {
     "path": "payload/usr/share/doc/gutochat-preview/docs/en/RELEASE_NOTES.md",
     "mode": 420,
-    "sha256": "f8771f04bd8d8f8bd46edcb462856208a2256495bbe2b6f77c09ba69a11b89cc"
+    "sha256": "594a5dabf17bd6fb842a042ee6da4233eea85271ff2a1ee7076e6e085e0d715e"
   },
   {
     "path": "payload/usr/share/doc/gutochat-preview/docs/en/TROUBLESHOOTING.md",
@@ -1432,7 +1437,7 @@
   {
     "path": "payload/usr/share/doc/gutochat-preview/docs/no/DRIFT_OG_OPPGRADERING.md",
     "mode": 420,
-    "sha256": "a83acc3282fe788cf9d7322ff9fd152180115536046d1aa21f890653b4c5220c"
+    "sha256": "cb1fe0f21cf1e8d657f3659e728b242fcff08b88830fde0574128109060ab6ad"
   },
   {
     "path": "payload/usr/share/doc/gutochat-preview/docs/no/FEILSOKING.md",
@@ -1442,7 +1447,7 @@
   {
     "path": "payload/usr/share/doc/gutochat-preview/docs/no/INSTALLASJON.md",
     "mode": 420,
-    "sha256": "33906ea4c283c4f63b5dcf28b502c2782cc73f6953eb6cd5b1ead455922ca882"
+    "sha256": "667b9299948eb57da7e2708ad5546df6ed3dd721a9a77fb978420be85a60504f"
   },
   {
     "path": "payload/usr/share/doc/gutochat-preview/docs/no/KANDIDAT16.md",
@@ -1465,8 +1470,13 @@
     "sha256": "6f420aae1e45440f81ad79f8ce088d013246b98d5d2088116f4d035c890b5015"
   },
   {
+    "path": "payload/usr/share/doc/gutochat-preview/docs/no/KANDIDAT20.md",
+    "mode": 420,
+    "sha256": "570476a8594982d671ee788cd1c8377c6e3b20abaee2514b7dee0a59ea4bdc00"
+  },
+  {
     "path": "payload/usr/share/doc/gutochat-preview/docs/no/VERSJONSNOTATER.md",
     "mode": 420,
-    "sha256": "24c67a80d78567332e16045fdc3bab384ce4606924088b9644cf893ab6aee5d1"
+    "sha256": "42c62bfd3e3b9f4cb25330a0a366c61c1e9c77035777fdcb77150b9012915d26"
   }
 ]

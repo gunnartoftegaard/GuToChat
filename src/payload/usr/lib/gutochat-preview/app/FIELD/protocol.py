@@ -26,6 +26,7 @@ import time
 import uuid
 import zlib
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Protocol
 
 LC2_PREFIX = "~LC2|"
@@ -734,11 +735,23 @@ def encode_send(
 
 
 def encode_node_request(
-    request_id: str, route: str, since_revision: int = 0, *, legacy: bool = False
+    request_id: str,
+    route: str,
+    since_revision: int = 0,
+    *,
+    legacy: bool = False,
+    cursors: bool = False,
 ) -> str:
+    """``cursors=True`` sends ``NQ``: the same request, and the requester
+    understands ``ND`` with Base's position revision and history sequence."""
     if legacy:
         return f"{LC2_PREFIX}NREQ|{request_id}|{route}|{max(0, int(since_revision))}"
-    return _lc3("NR", request_id, _route_encode(route), max(0, int(since_revision)))
+    return _lc3(
+        "NQ" if cursors else "NR",
+        request_id,
+        _route_encode(route),
+        max(0, int(since_revision)),
+    )
 
 
 def encode_info_request(request_id: str, route: str, *, legacy: bool = False) -> str:
@@ -803,6 +816,8 @@ def encode_nodes_done(
     total_count: int | None = None,
     revision: int = 0,
     legacy: bool = False,
+    position_revision: int | None = None,
+    history_sequence: int | None = None,
 ) -> str:
     total = int(sent_count if total_count is None else total_count)
     if legacy:
@@ -810,14 +825,19 @@ def encode_nodes_done(
             f"{LC2_PREFIX}NDONE|{request_id}|{route}|{int(sent_count)}|"
             f"{total}|{int(revision)}"
         )
-    return _lc3(
-        "ND",
+    fields: list[Any] = [
         request_id,
         _route_encode(route),
         int(sent_count),
         total,
         int(revision),
-    )
+    ]
+    # P08 SYNCLEAN: only for an ``NQ`` requester.  Base's current latest-
+    # position revision and history sequence for the route.
+    if position_revision is not None and history_sequence is not None:
+        if int(position_revision) >= 0 and int(history_sequence) >= 0:
+            fields.extend((int(position_revision), int(history_sequence)))
+    return _lc3("ND", *fields)
 
 
 def encode_gateway_queued(
@@ -1007,15 +1027,159 @@ def encode_mesh_in(
         truncated = True
 
 
+# Compact position wire format (P08 SYNCAIR, PC/HC answers to PQ/HQ).
+#
+# The legacy P/H body is zlib+base64 of the short-key JSON.  For one
+# position that is ~240 characters and needs two radio fragments.  The
+# compact body is plain short-key JSON with redundant values derived:
+#   n  dropped when it equals the hex in i
+#   x  dropped when it is the usual Meshtastic position source
+#   u  -> U (0 rxTime, 1 time, 2 timestamp)
+#   t  -> T = t - e
+#   r/w/j -> R/W/J = seconds from e, rendered with offset z (minutes)
+# The encoder only uses the compact body when decoding it gives exactly the
+# same payload as the legacy path; otherwise it returns None and the caller
+# sends the legacy frame.  The format is therefore lossless by construction.
+COMPACT_POSITION_SOURCE = "meshtastic.receive.position"
+_COMPACT_TIME_SOURCES = ("rxTime", "time", "timestamp")
+_COMPACT_STAMP_KEYS = (("r", "R"), ("w", "W"), ("j", "J"))
+
+
+def _legacy_position_roundtrip(payload: dict[str, Any]) -> dict[str, Any]:
+    wire = json.dumps(
+        compact_position_payload(payload), ensure_ascii=False, separators=(",", ":")
+    )
+    return expand_position_payload(json.loads(wire))
+
+
+def _compact_stamp(epoch: int, delta: int, offset_minutes: int) -> str:
+    zone = timezone(timedelta(minutes=offset_minutes))
+    return datetime.fromtimestamp(epoch + delta, zone).isoformat(timespec="seconds")
+
+
+def _compact_int(value: Any) -> int:
+    if type(value) is not int:
+        raise ValueError("COMPACT_POSITION_INT_REQUIRED")
+    return value
+
+
+def decode_compact_position(body: str) -> dict[str, Any] | None:
+    """Decode a PC/HC body to the same payload dict as the legacy P/H path.
+
+    Returns None for anything malformed; never raises on wire input.
+    """
+    try:
+        if len(body) > 4096:
+            return None
+        wire = json.loads(body)
+        if not isinstance(wire, dict):
+            return None
+        result = dict(wire)
+        offset = result.pop("z", None)
+        if "U" in result:
+            code = _compact_int(result.pop("U"))
+            if not 0 <= code < len(_COMPACT_TIME_SOURCES):
+                return None
+            result["u"] = _COMPACT_TIME_SOURCES[code]
+        if "T" in result:
+            result["t"] = _compact_int(result.get("e")) + _compact_int(result.pop("T"))
+        for key, short in _COMPACT_STAMP_KEYS:
+            if short in result:
+                minutes = _compact_int(offset)
+                if not -24 * 60 < minutes < 24 * 60:
+                    return None
+                result[key] = _compact_stamp(
+                    _compact_int(result.get("e")), _compact_int(result.pop(short)), minutes
+                )
+        if "n" not in result and isinstance(result.get("i"), str) and re.fullmatch(
+            r"![0-9a-f]{8}", result["i"]
+        ):
+            result["n"] = int(result["i"][1:], 16)
+        if "x" not in result:
+            result["x"] = COMPACT_POSITION_SOURCE
+        return expand_position_payload(result)
+    except (TypeError, ValueError, OverflowError, OSError, IndexError, KeyError):
+        return None
+
+
+def encode_compact_position(payload: dict[str, Any]) -> str | None:
+    """Return a compact PC/HC body, or None when it would not be lossless."""
+    try:
+        expected = _legacy_position_roundtrip(payload)
+        wire = json.loads(
+            json.dumps(compact_position_payload(payload), ensure_ascii=False)
+        )
+        epoch = wire.get("e")
+        if isinstance(epoch, int) and not isinstance(epoch, bool):
+            offsets = set()
+            for key, short in _COMPACT_STAMP_KEYS:
+                value = wire.get(key)
+                if not isinstance(value, str):
+                    continue
+                parsed = datetime.fromisoformat(value)
+                if parsed.tzinfo is None:
+                    continue
+                offset = parsed.utcoffset()
+                minutes = int(offset.total_seconds() // 60)
+                delta = int(parsed.timestamp()) - epoch
+                if _compact_stamp(epoch, delta, minutes) != value:
+                    continue
+                offsets.add(minutes)
+                if len(offsets) > 1:
+                    offsets.discard(minutes)
+                    continue
+                wire.pop(key)
+                wire[short] = delta
+            if offsets:
+                wire["z"] = offsets.pop()
+            t_value = wire.get("t")
+            if isinstance(t_value, int) and not isinstance(t_value, bool):
+                wire["T"] = wire.pop("t") - epoch
+        if wire.get("u") in _COMPACT_TIME_SOURCES:
+            wire["U"] = _COMPACT_TIME_SOURCES.index(wire.pop("u"))
+        if wire.get("x") == COMPACT_POSITION_SOURCE:
+            wire.pop("x")
+        node = wire.get("i")
+        if isinstance(node, str) and wire.get("n") == (
+            int(node[1:], 16) if re.fullmatch(r"![0-9a-f]{8}", node) else None
+        ) and type(wire.get("n")) is int:
+            wire.pop("n")
+        body = json.dumps(wire, ensure_ascii=False, separators=(",", ":"))
+        if decode_compact_position(body) != expected:
+            return None
+        return body
+    except (TypeError, ValueError, OverflowError, IndexError, KeyError):
+        return None
+
+
 def encode_position_request(
-    request_id: str, route: str, since_revision: int
+    request_id: str,
+    route: str,
+    since_revision: int,
+    *,
+    compact: bool = False,
+    history_range: tuple[int, int] | None = None,
 ) -> str:
-    return _lc3(
-        "PR",
+    """Encode a latest-position request.
+
+    ``compact=True`` sends ``PQ``: the same request, but the requester can
+    decode compact ``PC`` answers.  An older Base ignores ``PQ``.
+
+    ``history_range=(lo, hi)`` (only with ``compact``) tells Base that the
+    requester has just stored the history points with sequence ``lo < s <= hi``
+    and applied each of them to its latest positions.  Base may then leave out
+    latest positions that are exactly one of those points.
+    """
+    fields: list[Any] = [
         request_id,
         _route_encode(route),
         max(0, int(since_revision)),
-    )
+    ]
+    if compact and history_range is not None:
+        lo, hi = int(history_range[0]), int(history_range[1])
+        if 0 <= lo < hi:
+            fields.extend((lo, hi))
+    return _lc3("PQ" if compact else "PR", *fields)
 
 
 def encode_position_sync(
@@ -1023,20 +1187,31 @@ def encode_position_sync(
     route: str,
     revision: int,
     payload: dict[str, Any],
+    *,
+    compact: bool = False,
 ) -> str:
-    compact = json.dumps(
+    body = encode_compact_position(payload) if compact else None
+    legacy = json.dumps(
         compact_position_payload(payload),
         ensure_ascii=False,
         separators=(",", ":"),
     ).encode("utf-8")
-    compressed = _b64_bytes_encode(zlib.compress(compact, level=9))
-    return _lc3(
+    compressed = _b64_bytes_encode(zlib.compress(legacy, level=9))
+    frame = _lc3(
         "P",
         request_id,
         _route_encode(route),
         int(revision),
         compressed,
     )
+    if body is not None:
+        # P08 COMPACTFIT 12.12.2026: the compact body is uncompressed JSON, so long
+        # compressible fields can make it larger than the zlib frame, even too large
+        # to send.  Use it only when it is not longer than the old frame.
+        compact_frame = _lc3("PC", request_id, _route_encode(route), int(revision), body)
+        if len(compact_frame.encode("utf-8")) <= len(frame.encode("utf-8")):
+            return compact_frame
+    return frame
 
 
 def encode_positions_done(
@@ -1059,10 +1234,12 @@ def encode_position_history_request(
     route: str,
     since_sequence: int,
     limit: int = 10,
+    *,
+    compact: bool = False,
 ) -> str:
-    """Encode a bounded position-history request."""
+    """Encode a bounded position-history request (``HQ`` when compact)."""
     return _lc3(
-        "HR",
+        "HQ" if compact else "HR",
         request_id,
         _route_encode(route),
         max(0, int(since_sequence)),
@@ -1075,21 +1252,32 @@ def encode_position_history_sync(
     route: str,
     sequence: int,
     payload: dict[str, Any],
+    *,
+    compact: bool = False,
 ) -> str:
-    """Encode one compressed position-history point."""
-    compact = json.dumps(
+    """Encode one compressed position-history point (``HC`` when compact)."""
+    body = encode_compact_position(payload) if compact else None
+    legacy = json.dumps(
         compact_position_payload(payload),
         ensure_ascii=False,
         separators=(",", ":"),
     ).encode("utf-8")
-    compressed = _b64_bytes_encode(zlib.compress(compact, level=9))
-    return _lc3(
+    compressed = _b64_bytes_encode(zlib.compress(legacy, level=9))
+    frame = _lc3(
         "H",
         request_id,
         _route_encode(route),
         int(sequence),
         compressed,
     )
+    if body is not None:
+        # P08 COMPACTFIT 12.12.2026: the compact body is uncompressed JSON, so long
+        # compressible fields can make it larger than the zlib frame, even too large
+        # to send.  Use it only when it is not longer than the old frame.
+        compact_frame = _lc3("HC", request_id, _route_encode(route), int(sequence), body)
+        if len(compact_frame.encode("utf-8")) <= len(frame.encode("utf-8")):
+            return compact_frame
+    return frame
 
 
 def encode_position_history_done(
@@ -1432,7 +1620,7 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "channel": int(fields[4]),
                 "text": fields[5],
             }
-        if command == "NR" and len(fields) == 4:
+        if command in {"NR", "NQ"} and len(fields) == 4:
             return {
                 "command": "NREQ",
                 "protocol": "LC3",
@@ -1440,6 +1628,7 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "route": _route_decode(fields[2]),
                 "since_revision": int(fields[3]),
                 "legacy": False,
+                "cursors": command == "NQ",
             }
         if command == "IR" and len(fields) == 3:
             return {
@@ -1476,6 +1665,22 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "count": int(fields[4]),
                 "total_count": int(fields[4]),
                 "revision": int(fields[5]),
+            }
+        if command == "ND" and len(fields) == 8:
+            position_revision, history_sequence = int(fields[6]), int(fields[7])
+            if position_revision < 0 or history_sequence < 0:
+                return None
+            return {
+                "command": "NDONE",
+                "protocol": "LC3",
+                "request_id": fields[1],
+                "route": _route_decode(fields[2]),
+                "sent_count": int(fields[3]),
+                "count": int(fields[4]),
+                "total_count": int(fields[4]),
+                "revision": int(fields[5]),
+                "position_revision": position_revision,
+                "history_sequence": history_sequence,
             }
         if command in {"A", "D"} and len(fields) == 5:
             route = _route_decode(fields[2])
@@ -1560,13 +1765,48 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "truncated": False,
                 "text": fields[7],
             }
-        if command == "PR" and len(fields) == 4:
+        if command in {"PR", "PQ"} and len(fields) == 4:
             return {
                 "command": "PREQ",
                 "protocol": "LC3",
                 "request_id": fields[1],
                 "route": _route_decode(fields[2]),
                 "since_revision": int(fields[3]),
+                "compact": command == "PQ",
+            }
+        if command == "PQ" and len(fields) == 6:
+            lo, hi = int(fields[4]), int(fields[5])
+            if not 0 <= lo < hi:
+                return None
+            return {
+                "command": "PREQ",
+                "protocol": "LC3",
+                "request_id": fields[1],
+                "route": _route_decode(fields[2]),
+                "since_revision": int(fields[3]),
+                "compact": True,
+                "history_range": (lo, hi),
+            }
+        if command in {"PC", "HC"} and len(fields) == 5:
+            payload = decode_compact_position(fields[4])
+            if payload is None:
+                return None
+            if command == "PC":
+                return {
+                    "command": "POS",
+                    "protocol": "LC3",
+                    "request_id": fields[1],
+                    "route": _route_decode(fields[2]),
+                    "revision": int(fields[3]),
+                    "payload": payload,
+                }
+            return {
+                "command": "HSYNC",
+                "protocol": "LC3",
+                "request_id": fields[1],
+                "route": _route_decode(fields[2]),
+                "sequence": int(fields[3]),
+                "payload": payload,
             }
         if command == "P" and len(fields) == 5:
             compressed = _b64_bytes_decode(fields[4])
@@ -1597,7 +1837,7 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "revision": int(fields[3]),
                 "count": int(fields[4]),
             }
-        if command == "HR" and len(fields) == 5:
+        if command in {"HR", "HQ"} and len(fields) == 5:
             return {
                 "command": "HREQ",
                 "protocol": "LC3",
@@ -1605,6 +1845,7 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "route": _route_decode(fields[2]),
                 "since_sequence": int(fields[3]),
                 "limit": max(1, min(int(fields[4]), 50)),
+                "compact": command == "HQ",
             }
         if command == "H" and len(fields) == 5:
             compressed = _b64_bytes_decode(fields[4])

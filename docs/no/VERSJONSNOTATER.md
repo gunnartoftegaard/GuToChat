@@ -1,3 +1,90 @@
+# Kandidat 20 – mindre radiotid ved posisjonssynk; oppgradering, ren installasjon og meldingsprøve bestått
+
+Program `2.5.0~preview20261212.20b`; uendret valgfri driver
+`2.7.9~gutochat20261024.4`. Utgivelsen er merket som en eksperimentell prøveutgave.
+
+## Endringer
+
+- Mindre radiotid når Field synkroniserer posisjoner med Base, med tre nye
+  innstillinger i Field-oppsettet. Alle står av som standard. Uten dem oppfører
+  Field seg som i kandidat 19, og Base svarer en eldre Field nøyaktig som før.
+  - `position_sync_compact`: siste posisjoner og posisjonshistorikk sendes i et
+    kompakt format. Det kompakte formatet brukes bare når det gir nøyaktig samme
+    data og ikke er lengre enn det gamle; ellers sendes det gamle formatet.
+  - `position_sync_latest_from_history` (krever `position_sync_compact`): Field
+    henter historikk før siste posisjoner, og Base sender ikke en siste posisjon
+    som Field allerede har fått som historikkpunkt.
+  - `position_sync_skip_unchanged` (krever `position_sync_compact`): Field hopper
+    over posisjonsforespørsler når Base ikke har noe nyere.
+- Base må ha kandidat 20 før noen av innstillingene slås på hos Field. Mot en
+  eldre Base stopper posisjonssynkroniseringen, men ingen data går tapt.
+  Tilbakerulling: fjern innstillingene. Se `docs/no/KANDIDAT20.md`.
+- Etter en uavhengig kodegjennomgang (20b): det kompakte formatet velges ikke
+  lenger når det blir lengre enn det gamle. Uten rettingen kunne en post med
+  uvanlig lange felt stoppe synkroniseringen av den ene posten.
+- Kandidat 19-endringene er beholdt: ingen stasjonsidentitet i programfilene,
+  ingen klokkehjelper og ingen statusforespørsler med etterslep i klokka.
+  Driveren er uendret.
+
+## Aksept 12. desember 2026
+
+Raspberry Pi 5, Debian 13 arm64, Python 3.13.5, samme test-Pi som kandidat 19.
+Alle prøvene er gjort med 20b.
+
+- Oppgradering fra 19c til 20b: kontrollert sjekkpunkt før oppgraderingen. Alle
+  259 installerte programfiler og alle dokumentfiler stemmer med pakken.
+  Innstillinger, begge databaser og markørfiler er bevart, og ingen tabell har
+  færre rader. Alle fem tjenester er aktive. Brukeren bekrefter at begge GUI-er
+  åpnes og viser database OK.
+- Meldingsprøve på 433 MHz: test-Base fikk mottakerkvittering etter 6 s og svar
+  fra T433. Ingen melding ble sendt to ganger.
+- Ren installasjon av Base og Field for en egen testkonto: kjernetjenestene
+  kjører som denne kontoen, eierskap og tilganger er riktige, og innstillinger,
+  tjenestefiler og data har ingen spor av den opprinnelige brukeren eller
+  vertsnavnet.
+- Avinstallasjon med `apt-get remove` beholder innstillinger og data.
+  Reinstallasjon og «Gjenoppta» tar dem i bruk igjen. Det opprinnelige oppsettet
+  ble deretter tatt tilbake og kontrollert på nytt.
+- Test-Pi-en ble startet på nytt én gang mellom oppgraderingen og meldingsprøven.
+  Tjenestene kom opp av seg selv, og Meshtastic-adapteren koblet til på første
+  forsøk. Dette er én observasjon, ikke en akseptprøve.
+- Isolerte prøver (`tools/check.py`, åtte serier) består, også en ny prøve av
+  størrelsesvalget i det kompakte formatet. Mutasjoner av rettingen fanges.
+  Utgivelsesskanneren finner ingen personlige verdier i kilden eller pakken.
+- De to første innstillingene har vært i drift i referanseanlegget siden
+  10. desember. `position_sync_skip_unchanged` er ikke prøvd i drift.
+
+Ikke prøvd: innstillingene for posisjonssynk med pakken over radio (de står av på
+test-Pi-en), GUI som annen bruker og native kompilering av biblioteker.
+
+## Kjente begrensninger
+
+- Ubetjent X433-tilkobling etter maskinomstart er ikke akseptprøvd. Ved den ene
+  omstarten koblet adapteren til på første forsøk.
+- Full installasjonsgjenoppretting av pakker, eierskap, tjenester og radiooppsett
+  er ikke akseptert.
+- Eldre APRS-iGate v1/v2-kømigrering har en urettet `evaluated_epoch`-indeksfeil.
+  APRS/iGate og kartpublisering kan ikke settes opp gjennom pakken i denne
+  utgaven, og valgfrie, ukonfigurerte APRS-moduler kan vises som degradert/ukjent.
+- Rettingen for utdatert fjernstatus fra Base er med, men er ikke prøvd i pakken.
+- Noen feildetaljer er engelske i norsk GUI; gamle kartrader kan vises etter
+  ugyldige kartkoordinater.
+- `apt-get purge` beholder også innstillinger og data. Data fjernes bare manuelt
+  fra `/etc/gutochat-preview` og `/var/lib/gutochat-preview`.
+- Andre radiokombinasjoner, 868, Waveshare, RTL-SDR/APRS og kartpublisering har
+  ikke tilsvarende installasjonsaksept. Driveren krever arm64 og Python 3.13.
+- Pakkene er ikke signert. Innholdet kan gjenskapes fra kildegrunnlaget; én byte
+  i gzip-hodet avhenger av Python-versjonen, så sha256 for `.deb` kan avvike.
+
+Referanseanlegget kjører egen installasjon og er ikke oppgradert med denne
+pakken. Alle planspor beholdes; prøveutgaven fullfører ikke utviklingsplanen.
+
+## Nedlasting
+
+Last ned grunnpakken og SHA256SUMS nedenfor. Meshtastic-driveren er valgfri og krever arm64 og Python 3.13. Tilhørende kilde-/bygge-ZIP finnes i samme utgivelse. Kontroller sjekksummene før installasjon.
+
+## Kandidat 19 / Candidate 19
+
 # Kandidat 19 – oppgradering, ren installasjon og meldingsprøve bestått
 
 Program `2.5.0~preview20261129.19c`; uendret valgfri driver

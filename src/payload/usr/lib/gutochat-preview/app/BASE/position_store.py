@@ -1221,6 +1221,52 @@ class PositionStore:
             more,
         )
 
+    # P08 SYNCLEAN: the fields a latest position and its history point share.
+    # ``latest_is_history_point`` requires every one of them to be equal.
+    LATEST_HISTORY_FIELDS = (
+        "node_id", "num", "latitude_i", "longitude_i", "altitude",
+        "position_epoch", "position_time_source", "received_at",
+        "received_epoch", "location_source", "altitude_source",
+        "precision_bits", "sats_in_view", "fix_quality", "fix_type",
+        "channel", "rx_rssi", "rx_snr", "packet_id", "source",
+    )
+
+    def latest_is_history_point(
+        self,
+        network: str,
+        latest: Mapping[str, Any],
+        after_sequence: int,
+        through_sequence: int,
+    ) -> bool:
+        """True when ``latest`` is exactly one non-suspicious history point
+        with ``after_sequence < sequence <= through_sequence`` (read only)."""
+        if isinstance(after_sequence, bool) or isinstance(through_sequence, bool):
+            return False
+        lo, hi = int(after_sequence), int(through_sequence)
+        if not 0 <= lo < hi:
+            return False
+        normalized_network = self._normalize_network(network)
+        node_id = latest.get("node_id")
+        if not node_id:
+            return False
+        with self._connection() as con:
+            rows = con.execute(
+                "SELECT * FROM node_positions_history "
+                "WHERE network = ? AND sequence > ? AND sequence <= ? "
+                "AND node_id = ?",
+                (normalized_network, lo, hi, str(node_id)),
+            ).fetchall()
+        for row in rows:
+            if self._row_is_suspicious(row):
+                continue
+            if all(
+                row[key] == latest.get(key)
+                and type(row[key]) is type(latest.get(key))
+                for key in self.LATEST_HISTORY_FIELDS
+            ):
+                return True
+        return False
+
     def history_count(self, network: str | None = None) -> int:
         with self._connection() as con:
             if network is None:

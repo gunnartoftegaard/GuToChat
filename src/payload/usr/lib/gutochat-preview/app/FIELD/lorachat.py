@@ -219,6 +219,10 @@ class ApiClient:
 
 
 class LoRaChatApp(tk.Tk):
+    # P08 SYNCLEAN: class defaults, so the lookups never reach Tk.__getattr__.
+    position_sync_latest_from_history = False
+    position_sync_skip_unchanged = False
+
     def __init__(self, config: dict[str, Any], *, setup_coordinator=None) -> None:
         super().__init__()
         self.config = config
@@ -340,6 +344,26 @@ class LoRaChatApp(tk.Tk):
                 50,
             ),
         )
+        # P08 SYNCAIR: ask Base for compact one-frame position records
+        # (PQ/HQ).  Off by default; only enable when Base understands PQ/HQ.
+        self.position_sync_compact = config.get("position_sync_compact") is True
+        # P08 SYNCLEAN: fetch history before latest positions, apply each
+        # history point to the latest positions, and tell Base (in PQ) which
+        # history points were applied so it can leave those out.  Needs the
+        # compact format and a Base that understands the PQ history range.
+        self.position_sync_latest_from_history = (
+            self.position_sync_compact
+            and config.get("position_sync_latest_from_history") is True
+        )
+        self.position_latest_history_range: dict[str, tuple[int, int]] = {}
+        # P08 SYNCLEAN: ask for nodes with NQ; Base's ND then carries its
+        # position revision and history sequence, and an unchanged PQ/HQ is
+        # not sent.  Needs the compact format and a Base that answers NQ.
+        self.position_sync_skip_unchanged = (
+            self.position_sync_compact
+            and config.get("position_sync_skip_unchanged") is True
+        )
+        self.position_unchanged_hint: dict[str, dict[str, int]] = {}
         self.node_stale_hours = float(config.get("node_stale_hours", 24.0))
         self.gateway_status_stale_seconds = float(
             config.get("gateway_status_stale_seconds", 600.0)
@@ -6879,15 +6903,25 @@ class LoRaChatApp(tk.Tk):
                         "request_id": request_id,
                         "started": now,
                     }
+                    skip_unchanged = getattr(self, "position_sync_skip_unchanged", False)
+                    if skip_unchanged:
+                        self.position_unchanged_hint.pop(route, None)
                     self._send_gateway_frame(
                         network,
                         encode_node_request(
                             request_id,
                             route,
                             self.catalog.remote_revision(route),
+                            cursors=skip_unchanged,
                         ),
                     )
                     return
+                if kind == "positions" and self._sync_step_unchanged(kind, route):
+                    continue
+                if kind == "position_history" and self._sync_step_unchanged(
+                    kind, route
+                ):
+                    continue
                 if kind == "positions":
                     request_id = uuid.uuid4().hex[:12]
                     self.position_sync_active[route] = (request_id, now)
@@ -6897,12 +6931,22 @@ class LoRaChatApp(tk.Tk):
                         "request_id": request_id,
                         "started": now,
                     }
+                    since_revision = self.position_store.remote_revision(route)
+                    history_range = None
+                    if getattr(self, "position_sync_latest_from_history", False):
+                        history_range = self.position_latest_history_range.pop(
+                            route, None
+                        )
+                        if since_revision <= 0:
+                            history_range = None
                     self._send_gateway_frame(
                         network,
                         encode_position_request(
                             request_id,
                             route,
-                            self.position_store.remote_revision(route),
+                            since_revision,
+                            compact=getattr(self, "position_sync_compact", False),
+                            history_range=history_range,
                         ),
                     )
                     return
@@ -6930,6 +6974,7 @@ class LoRaChatApp(tk.Tk):
                             route,
                             history_cursor,
                             self.position_history_sync_batch_size,
+                            compact=getattr(self, "position_sync_compact", False),
                         ),
                     )
                     return
@@ -7002,6 +7047,85 @@ class LoRaChatApp(tk.Tk):
                 self.aprs_sync_active.pop(route, None)
                 status = self.gateway_status.setdefault(route, {})
                 status["error"] = f"Synkronisering: {exc}"
+
+    def _sync_step_unchanged(self, kind: str, route: str) -> bool:
+        """P08 SYNCLEAN: True when this round's ND said Base has nothing newer
+        than what Field already has for ``kind``; the hint is used once."""
+        if not getattr(self, "position_sync_skip_unchanged", False):
+            return False
+        hint = self.position_unchanged_hint.get(route)
+        if not hint or kind not in hint:
+            return False
+        remote = int(hint.pop(kind))
+        try:
+            if kind == "positions":
+                local = self.position_store.remote_revision(route)
+            else:
+                local = self.position_store.history_sync_cursor(route)
+        except Exception:
+            return False
+        return remote <= int(local)
+
+    def _apply_history_point_to_latest(
+        self, route: str, payload: dict[str, Any]
+    ) -> bool:
+        """P08 SYNCLEAN: apply one stored history point to the latest
+        positions with the same rules as a ``POS`` record.  True when the
+        latest positions now reflect it (stored, kept as newer, or equal)."""
+        node_id = payload.get("node_id")
+        position_payload = {
+            key: payload.get(key)
+            for key in (
+                "latitude_i", "longitude_i", "altitude",
+                "location_source", "altitude_source",
+                "precision_bits", "sats_in_view",
+                "fix_quality", "fix_type",
+            )
+            if key in payload
+        }
+        position_epoch = payload.get("position_epoch")
+        time_source = str(payload.get("position_time_source") or "")
+        if position_epoch not in (None, ""):
+            if time_source == "time":
+                position_payload["time"] = position_epoch
+            elif time_source == "timestamp":
+                position_payload["timestamp"] = position_epoch
+        packet_rx_epoch = position_epoch if time_source == "rxTime" else None
+        try:
+            result = self.position_store.upsert_latest(
+                route,
+                node_id,
+                position_payload,
+                num=payload.get("num"),
+                packet_rx_epoch=packet_rx_epoch,
+                received_epoch=payload.get("received_epoch"),
+                received_at=payload.get("received_at"),
+                source=str(payload.get("source") or f"gateway:{route}"),
+                packet_id=payload.get("packet_id", ""),
+                channel=payload.get("channel"),
+                rx_rssi=payload.get("rx_rssi"),
+                rx_snr=payload.get("rx_snr"),
+                record_history=False,
+            )
+        except Exception:
+            return False
+        return result in {"created", "updated", "older", "duplicate"}
+
+    def _record_latest_history_range(
+        self, route: str, start: int, done: int, *, complete: bool
+    ) -> None:
+        """P08 SYNCLEAN: remember which history points (start, done] were
+        applied to the latest positions, joined with an adjoining earlier
+        page.  An incomplete page forgets the range, so Base sends all."""
+        if not complete:
+            self.position_latest_history_range.pop(route, None)
+            return
+        if done <= start:
+            return
+        previous = self.position_latest_history_range.get(route)
+        if previous is not None and previous[1] == start:
+            start = previous[0]
+        self.position_latest_history_range[route] = (start, done)
 
     def _complete_sync_operation(
         self,
@@ -7250,6 +7374,19 @@ class LoRaChatApp(tk.Tk):
                 if changed:
                     changed_routes.add(route)
             elif command == "NDONE":
+                # P08 SYNCLEAN: keep Base's cursors before the next step starts.
+                if (
+                    "position_revision" in control
+                    and getattr(self, "position_sync_skip_unchanged", False)
+                ):
+                    node_active = self.node_sync_active.get(route) or {}
+                    if str(control.get("request_id", "")) == str(
+                        node_active.get("node_request", "")
+                    ):
+                        self.position_unchanged_hint[route] = {
+                            "positions": int(control["position_revision"]),
+                            "position_history": int(control["history_sequence"]),
+                        }
                 self._mark_node_sync_control(route, control)
                 revision = int(control.get("revision", 0))
                 if revision:
@@ -7426,6 +7563,11 @@ class LoRaChatApp(tk.Tk):
                     active["received_count"] = int(
                         active.get("received_count", 0)
                     ) + 1
+                    if getattr(self, "position_sync_latest_from_history", False):
+                        if not self._apply_history_point_to_latest(
+                            route, payload
+                        ):
+                            active["latest_incomplete"] = True
             elif command == "HDONE":
                 active = self.position_history_sync_active.get(route)
                 request_id = str(control.get("request_id", ""))
@@ -7459,6 +7601,13 @@ class LoRaChatApp(tk.Tk):
                     done_sequence,
                 )
                 self.last_position_history_signature = None
+                if getattr(self, "position_sync_latest_from_history", False):
+                    self._record_latest_history_range(
+                        route,
+                        int(active.get("start_sequence", 0)),
+                        done_sequence,
+                        complete=not active.get("latest_incomplete"),
+                    )
                 if bool(control.get("more")):
                     self.position_history_sync_more.add(route)
                     self._complete_sync_operation(
@@ -8278,8 +8427,12 @@ class LoRaChatApp(tk.Tk):
                 }
                 self._queue_sync_operation("info", key)
                 self._queue_sync_operation("nodes", key)
-                self._queue_sync_operation("positions", key)
-                self._queue_sync_operation("position_history", key)
+                if getattr(self, "position_sync_latest_from_history", False):
+                    self._queue_sync_operation("position_history", key)
+                    self._queue_sync_operation("positions", key)
+                else:
+                    self._queue_sync_operation("positions", key)
+                    self._queue_sync_operation("position_history", key)
                 if aprs_route == key:
                     self._queue_sync_operation("aprs", key)
                 started.append(str(network["label"]))

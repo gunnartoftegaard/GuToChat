@@ -3,8 +3,8 @@
 GuToChat provides Base and Field roles. The core requires no mandatory radio;
 a radio messaging route requires a selected, configured adapter.
 
-Current source draft: candidate 19 with driver 4. Candidate19 is not installed
-or publicly released. The public release is preview18 (candidate 18docs1).
+Current source draft: candidate 20 with driver 4. Candidate20 is not installed
+or publicly released. The public release is preview19 (candidate 19c).
 See release notes for precise evidence.
 
 - [Installation](docs/en/INSTALLATION.md)
@@ -15,7 +15,7 @@ See release notes for precise evidence.
 - [Licensing and source delivery](LICENSING.md)
 - [Norsk](README_NO.md)
 
-src contains exact candidate 19 project files with a manifest. Public-facing
+src contains exact candidate 20 project files with a manifest. Public-facing
 guides and packaged guides are aligned. Station identity is no longer part
 of the program files; the driver is unchanged from 18. Legacy APRS-iGate queues have a separate unfixed migration defect and
 are not accepted for upgrades here. Remaining code/operational checks and the

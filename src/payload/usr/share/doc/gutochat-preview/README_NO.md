@@ -3,8 +3,8 @@
 GuToChat har rollene Base og Field. Grunnprogrammet krever ingen radio; en
 radiomeldingsvei krever en valgt og konfigurert adapter.
 
-Gjeldende kildekladd er kandidat 19 med driver 4. Kandidat 19 er ikke installert
-eller offentlig publisert. Offentlig utgave er preview18 (kandidat 18docs1).
+Gjeldende kildekladd er kandidat 20 med driver 4. Kandidat 20 er ikke installert
+eller offentlig publisert. Offentlig utgave er preview19 (kandidat 19c).
 Se versjonsnotatene for nøyaktig bevisgrunnlag.
 
 - [Installasjon](docs/no/INSTALLASJON.md)
@@ -15,7 +15,7 @@ Se versjonsnotatene for nøyaktig bevisgrunnlag.
 - [Lisens og kildeleveranse](LISENS_NO.md)
 - [English](README.md)
 
-src inneholder eksakte kandidat 19-prosjektfiler med manifest. Veiledningene er
+src inneholder eksakte kandidat 20-prosjektfiler med manifest. Veiledningene er
 samordnet med dokumentene i program­pakken. Stasjonens identitet står ikke
 lenger i programfilene; driveren er uendret fra 18.
 Eldre APRS-iGate-køer har et separat urettet migrasjonsproblem og har ikke

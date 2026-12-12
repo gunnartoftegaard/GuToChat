@@ -2610,6 +2610,24 @@ class MeshBridge:
                             legacy=legacy,
                         ),
                     )
+                # P08 SYNCLEAN: an NQ requester also gets this route's latest-
+                # position revision and history sequence, so it can skip an
+                # empty PQ/HQ.  Any error leaves them out (plain ND).
+                cursors: dict[str, int] = {}
+                if control.get("cursors") and not legacy:
+                    try:
+                        cursors = {
+                            "position_revision": int(
+                                self.position_store.current_revision(self.route_key)
+                            ),
+                            "history_sequence": int(
+                                self.position_store.current_history_sequence(
+                                    self.route_key
+                                )
+                            ),
+                        }
+                    except Exception:
+                        cursors = {}
                 self._send_waveshare_control(
                     source,
                     encode_nodes_done(
@@ -2619,6 +2637,7 @@ class MeshBridge:
                         total_count=self.catalog.count(self.route_key),
                         revision=self.catalog.current_revision(self.route_key),
                         legacy=legacy,
+                        **cursors,
                     ),
                 )
                 return True
@@ -2654,6 +2673,24 @@ class MeshBridge:
                 positions = self.position_store.list_latest(
                     self.route_key, since_revision=since
                 )
+                # P08 SYNCLEAN: leave out latest positions the requester has
+                # just applied from these exact history points.  Any doubt
+                # (no range, first sync, lookup error) sends everything.
+                history_range = control.get("history_range")
+                if history_range and since > 0 and control.get("compact"):
+                    try:
+                        lo, hi = int(history_range[0]), int(history_range[1])
+                        positions = [
+                            position
+                            for position in positions
+                            if not self.position_store.latest_is_history_point(
+                                self.route_key, position, lo, hi
+                            )
+                        ]
+                    except Exception:
+                        positions = self.position_store.list_latest(
+                            self.route_key, since_revision=since
+                        )
                 for position in positions:
                     self._send_waveshare_control(
                         source,
@@ -2662,6 +2699,7 @@ class MeshBridge:
                             self.route_key,
                             int(position.get("revision", 0)),
                             position,
+                            compact=bool(control.get("compact")),
                         ),
                     )
                 self._send_waveshare_control(
@@ -2697,6 +2735,7 @@ class MeshBridge:
                             self.route_key,
                             last_sequence,
                             position,
+                            compact=bool(control.get("compact")),
                         ),
                     )
                 if not positions and not more:
