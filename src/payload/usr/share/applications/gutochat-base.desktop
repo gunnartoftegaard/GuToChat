@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=GuToChat Base
+Name[nb]=GuToChat Base
+Exec=/usr/bin/python3 -I /usr/lib/gutochat/gui_entry.py base
+Terminal=false
+Categories=Network;
+StartupNotify=true

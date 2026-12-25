@@ -1,3 +1,14 @@
 #!/bin/sh
 set -eu
-if [ "$1" = configure ]; then /usr/bin/systemctl daemon-reload; fi
+if [ "$1" = configure ]; then
+  # 2.5.0: an installation made by the gutochat-preview package is moved to the gutochat names once.
+  if [ -e /etc/gutochat-preview ] || [ -e /var/lib/gutochat-preview ]; then
+    /usr/bin/python3 -I /usr/lib/gutochat/migrate_preview.py migrate
+  fi
+  /usr/bin/systemctl daemon-reload
+  # 2.5.0 (2c-1): the clock service is started on demand through its socket.
+  if [ -d /run/systemd/system ]; then
+    /usr/bin/systemctl enable --now gutochat-clock.socket
+    /usr/bin/systemctl try-restart gutochat-clock.service
+  fi
+fi

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=GuToChat Setup
+Name[nb]=GuToChat Oppsett
+Exec=/usr/bin/python3 -I /usr/lib/gutochat/setup_ui.py
+Terminal=false
+Categories=Network;
+StartupNotify=true

@@ -1,12 +1,12 @@
 """Adapted public installer contracts. Uses pure functions or mocked host effects."""
 import pathlib,sys,os,json,copy,tempfile,types,unittest
 from unittest.mock import patch
-CODE=pathlib.Path(os.environ.get('GUTOCHAT_CANDIDATE_CODE',pathlib.Path(__file__).parent/'candidate_payload/usr/lib/gutochat-preview'))
+CODE=pathlib.Path(os.environ.get('GUTOCHAT_CANDIDATE_CODE',pathlib.Path(__file__).parent/'candidate_payload/usr/lib/gutochat'))
 sys.path.insert(0,str(CODE));import layout,setup_model,adapter_manifest,admin
 
 class PublicContracts(unittest.TestCase):
  def setUp(self):
-  paths=patch.multiple(layout,CONFIG=pathlib.PurePosixPath('/etc/gutochat-preview'),STATE=pathlib.PurePosixPath('/var/lib/gutochat-preview'))
+  paths=patch.multiple(layout,CONFIG=pathlib.PurePosixPath('/etc/gutochat'),STATE=pathlib.PurePosixPath('/var/lib/gutochat'))
   paths.start();self.addCleanup(paths.stop)
   self.selection=layout.selection('base','nb','tester','tester',1000,1000)
   self.core=layout.configuration(self.selection,23000);self.registry=layout.registry(self.selection)
@@ -23,7 +23,7 @@ class PublicContracts(unittest.TestCase):
   self.assertFalse(self.core['map_aprs_live_enabled']);self.assertFalse(self.core['map_aprs_headless_enabled'])
  def test_privileged_command_is_fixed_argv_without_shell(self):
   args=setup_model.command('install','base','nb','tester')
-  self.assertEqual(args,['/usr/bin/pkexec','/usr/bin/python3','-I','/usr/lib/gutochat-preview/admin.py','setup','base','nb','tester'])
+  self.assertEqual(args,['/usr/bin/pkexec','/usr/bin/python3','-I','/usr/lib/gutochat/admin.py','setup','base','nb','tester'])
  def test_invalid_role_language_action_and_account_rejected(self):
   for args in [('install','../base','nb','tester'),('install','base','de','tester'),('shell','base','nb','tester'),('install','base','nb','tester;touch x')]:
    with self.subTest(args=args),self.assertRaises(ValueError):setup_model.command(*args)

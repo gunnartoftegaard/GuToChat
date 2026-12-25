@@ -22,4 +22,10 @@ During one test-Pi reboot, X433 failed to reconnect until a button press. Power 
 
 Read the detail text. “not_run” is not the same as detected corruption. For an actual “database disk image is malformed” error, preserve the affected data and identify the files before maintenance or overwriting. A historical map-database incident and today's core-database checks are different evidence.
 
+## The upgrade from preview stops
+
+Codes starting with `MIGRATION_` mean that the move to the new directories was not made, or that it was put back. `MIGRATION_TARGET_EXISTS_REVIEW_REQUIRED`: `/etc/gutochat` or `/var/lib/gutochat` already exists. `MIGRATION_PARTIAL_OLD_INSTALLATION_REVIEW_REQUIRED`: only one of the old directories exists. `MIGRATION_SYMLINK_`/`SPECIAL_FILE_`/`MOUNT_POINT_REVIEW_REQUIRED`: the directories contain links or special files, or are separate mount points. Do not move or delete directories by hand; get in touch with the code.
+
+“apt-get” stops because `gutochat-preview` would be removed: the command was run with `--no-remove`. Run it without; see [Operation and upgrades](OPERATION_AND_UPGRADES.md).
+
 When reporting an issue, include version, OS, role, hardware, steps and exact error text. Remove message content, precise private positions, databases, keys and passwords from public attachments. Contact: post@gutochat.no. Website: https://www.gutochat.no/en/.

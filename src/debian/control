@@ -1,11 +1,14 @@
-Package: gutochat-preview
-Version: 2.5.0~preview20261212.20b
+Package: gutochat
+Version: 2.5.0
 Section: net
 Priority: optional
 Architecture: all
 Maintainer: Gunnar Toftegaard <post@gutochat.no>
-Depends: python3 (>= 3.11), python3-tk, python3-pil, python3-pil.imagetk, systemd, pkexec, desktop-file-utils
+Conflicts: gutochat-preview
+Replaces: gutochat-preview
+Depends: python3 (>= 3.11), python3-tk, python3-pil, python3-pil.imagetk, python3-serial, systemd, pkexec, desktop-file-utils
+Recommends: python3-rpi-lgpio | python3-rpi.gpio
 Homepage: https://www.gutochat.no/
-Description: GuToChat modular experimental preview
+Description: GuToChat Base and Field messaging over LoRa and Meshtastic
  Base and Field core with explicit optional radio setup; see included scope notes.
  Optional radio registration is explicit; publication remains disabled.

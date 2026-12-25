@@ -1,0 +1,28 @@
+# GuToChat
+
+GuToChat provides Base and Field roles. The core requires no mandatory radio;
+a radio messaging route requires a selected, configured adapter.
+
+This is GuToChat 2.5.0, the first regular release after the preview series
+(the last was preview20). The package is now named `gutochat` (previously
+`gutochat-preview`), and settings and data live in `/etc/gutochat` and
+`/var/lib/gutochat`. An installation made by the preview package is moved
+automatically during the upgrade; see
+[Operation and upgrades](docs/en/OPERATION_AND_UPGRADES.md).
+
+Tested before release (December 2026): clean installation on Raspberry Pi 5 and
+Raspberry Pi 3 Model B+ (Debian 13, 64-bit), upgrade from preview20 with real
+data, and Base and Field with Waveshare, Meshtastic and RTL-SDR radios running
+through a night. See [the test basis](docs/en/RELEASE_NOTES.md#test-basis).
+
+- [Installation](docs/en/INSTALLATION.md)
+- [Operation and upgrades](docs/en/OPERATION_AND_UPGRADES.md)
+- [Troubleshooting](docs/en/TROUBLESHOOTING.md)
+- [Release notes and limitations](docs/en/RELEASE_NOTES.md)
+- [Build from source](BUILDING.md)
+- [Licensing and source delivery](LICENSING.md)
+- [Norsk](README_NO.md)
+
+Contact: post@gutochat.no. [Website](https://www.gutochat.no/en/).
+[Repository](https://github.com/gunnartoftegaard/GuToChat).
+PayPal/GitHub Sponsors remain planned, without unverified funding links.

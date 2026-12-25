@@ -1,225 +1,218 @@
-# Candidate 20 – less airtime for position sync; upgrade, clean install and messaging trial passed
+# GuToChat 2.5.0
 
-Application `2.5.0~preview20261212.20b`; unchanged optional driver
-`2.7.9~gutochat20261024.4`. This release is marked as an experimental prerelease.
+Application: 2.5.0. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
 
-## Changes
+First regular release after the preview series. Changes since preview20:
 
-- Less airtime when Field syncs positions with Base, with three new settings in
-  the Field configuration. All are off by default. Without them, Field behaves as
-  in candidate 19, and Base answers an older Field exactly as before.
-  - `position_sync_compact`: latest positions and position history are sent in a
-    compact format. The compact format is used only when it carries exactly the
-    same data and is not longer than the old one; otherwise the old format is sent.
-  - `position_sync_latest_from_history` (requires `position_sync_compact`): Field
-    fetches history before latest positions, and Base does not send a latest
-    position that Field has already received as a history point.
-  - `position_sync_skip_unchanged` (requires `position_sync_compact`): Field skips
-    position requests when Base has nothing newer.
-- Base must run candidate 20 before any of the settings is turned on at Field.
-  Against an older Base, position sync stops, but no data is lost. Rollback:
-  remove the settings. See `docs/en/CANDIDATE20.md`.
-- After an independent code review (20b): the compact format is no longer chosen
-  when it would be longer than the old one. Without this fix, a record with
-  unusually long fields could stop sync of that one record.
-- Candidate 19 changes are retained: no station identity in the program files,
-  no clock helper and no status requests from a lagging clock. The driver is
-  unchanged.
+- **New name.** The package is named `gutochat` (previously
+  `gutochat-preview`). The program lives in `/usr/lib/gutochat`, settings in
+  `/etc/gutochat` and data in `/var/lib/gutochat`. The services are named
+  `gutochat-base-core`, `gutochat-base-broker`, `gutochat-field-core` and
+  `gutochat-field-broker`, and the menu entries are “GuToChat Base”,
+  “GuToChat Field”, “GuToChat Setup” and “GuToChat Radio Modules”.
+- **Automatic move on upgrade.** An installation made by `gutochat-preview` is
+  moved to the new names, with a receipt and a copy of the original setup files
+  in `/var/lib/gutochat/migration/`, and can be moved back. The upgrade must be
+  run without `--no-remove`; see
+  [Operation and upgrades](OPERATION_AND_UPGRADES.md).
+- **Version 2.5.0 everywhere**, including the window title (“GuToChat 2.5”),
+  the help text and the version reported to APRS-IS.
+- **One window per role.** A second Base or Field window of the same role is
+  refused with the message “GuToChat is already open in another session.
+  Please use that window.” Base and Field can still be open at the same time
+  on one machine.
 
-## Acceptance on 12 December 2026
+New in 2.5.0, so that the package can do everything Base and Field could in the
+preview series:
 
-Raspberry Pi 5, Debian 13 arm64, Python 3.13.5, the same test Pi as candidate 19.
-All trials used 20b.
+- **Private radio link** between Base and Field with the Waveshare LoRa HAT
+  (SX1262 868 MHz), with ACK.
+- **Station and call sign**, and a **clock** that can be set from radio or GPS
+  (Base).
+- **Start at login** for Base and Field.
+- **APRS receive on Base** from APRS-IS and from RTL-SDR, and **APRS to Field**
+  over LoRa.
+- **Receive iGate** (RTL-SDR → APRS-IS) and **map publication** of Base's own
+  Meshtastic node to an MQTT map. Both are switched on and off in Terminal on
+  Base. The buttons in System status open Terminal with the command. On Field
+  the buttons show the command, which can be copied.
+- **Backup** with `admin.py backup`, optionally with `--full`.
+- **Automatic database check** about 10 minutes after start and then once a
+  day. Before the first check, System status shows “NOT CHECKED”.
+- **Offline map (MBTiles):** position markers are now placed by the map's own
+  coordinates. The map no longer blinks when new points arrive, and the status
+  line no longer sticks on “Refreshing …”. See “Offline map” in the
+  [installation guide](INSTALLATION.md).
 
-- Upgrade from 19c to 20b: verified checkpoint before the upgrade. All 259
-  installed program files and all documentation files match the package.
-  Settings, both databases and marker files are retained, and no table has fewer
-  rows. All five services are active. The user confirms both GUI windows open and
-  show database OK.
-- 433-MHz messaging trial: the test Base received the recipient ACK after 6 s and
-  a reply from T433. No message was sent twice.
-- Clean install of Base and Field for a separate test account: the core services
-  run as that account, ownership and permissions are correct, and settings, unit
-  files and data contain no trace of the original user or host name.
-- Removal with `apt-get remove` keeps settings and data. Reinstalling and
-  "Resume" bring them back into use. The original setup was then restored and
-  checked again.
-- The test Pi was restarted once between the upgrade and the messaging trial. The
-  services came back on their own, and the Meshtastic adapter connected on the
-  first attempt. This is one observation, not an acceptance trial.
-- Isolated checks (`tools/check.py`, eight suites) pass, including a new test of
-  the size choice in the compact format. Mutations of the fix are caught. The
-  release scanner finds no personal values in the source or the package.
-- The first two settings have been in operation in the reference installation
-  since 10 December. `position_sync_skip_unchanged` has not been tested in
-  operation.
-
-Not tested: the position sync settings with the package over radio (they are off
-on the test Pi), GUI as another user and native library recompilation.
+The preview20 and preview19 changes still apply: the position flags are off by
+default, the package never calls a clock helper, does not accept status
+requests from a lagging clock and has no station identity in the program files.
+iGate and map publication stay off, and chat works without a callsign.
 
 ## Known limitations
 
-- Unattended X433 reconnection after a machine reboot has no acceptance trial.
-  At the one restart, the adapter connected on the first attempt.
-- Full installation recovery of packages, ownership, services and radio settings
-  is not accepted.
-- Legacy APRS-iGate v1/v2 queue migration has an unfixed `evaluated_epoch` index
-  defect. APRS/iGate and map publication cannot be set up through the package in
-  this release, and optional unconfigured APRS modules can show degraded/unknown.
-- The fix for stale remote Base status is included but not tested in the package.
-- Some error details remain English in Norwegian; old map rows can remain after
-  invalid viewport input.
-- `apt-get purge` also keeps settings and data. Data is removed only manually
-  from `/etc/gutochat-preview` and `/var/lib/gutochat-preview`.
-- Other radio combinations, 868, Waveshare, RTL-SDR/APRS and map publication do
-  not have equivalent installer acceptance. The driver requires arm64 and
-  Python 3.13.
-- The packages are not signed. Their contents can be rebuilt from the source
-  kit; one gzip header byte depends on the Python version, so a rebuilt `.deb`
-  can have a different sha256.
+- RTL-SDR Blog V4 and V4 Lite hear nothing with Debian's driver; see «APRS
+  receive» in [the installation guide](INSTALLATION.md). RTL-SDR Blog V3 has
+  been tested.
+- Legacy APRS-iGate queues have a separate unfixed migration defect and are not
+  accepted for upgrades.
+- A Meshtastic radio can occasionally stop answering when it connects («Timed
+  out waiting for connection completion» in the journal). Unplug it and plug it
+  in again.
+- Waveshare 433 MHz, Raspberry Pi 4, 32-bit systems and other operating systems
+  have not been tested.
+- Moving from an older GuToChat that runs from the home folder is not part of
+  2.5.0.
+- The offline map shows one map tile at a time, and no maps come with the
+  package.
+- The package is not signed. Check the files with `SHA256SUMS` from the same
+  release.
 
-The reference installation runs its own setup and was not upgraded with this
-package. All plan tracks are retained; the preview does not complete the
-development plan.
+## Test basis
 
-## Downloads
+- **Synthetic tests:** the whole test suite and `tools/check.py` against the
+  built package; two builds give byte-identical packages.
+- **Clean installation:** Raspberry Pi 5 and Raspberry Pi 3 Model B+ (Debian 13,
+  64-bit), with a user who is not the developer.
+- **Upgrade:** from preview20 with real data (Pi 5), and from earlier 2.5.0
+  builds with data kept (Pi 5 and Pi 3).
+- **Removal:** `remove` keeps settings and data; new setup after the folders were
+  moved aside (Pi 5).
+- **Radio, Base and Field on two Pi 3 B+:** Waveshare SX1262 868 MHz both ways
+  with ACK; three Meshtastic radios on Base that reconnect after a restart;
+  Meshtastic via Base from Field with Base's status shown on Field; RTL-SDR
+  Blog V3 → iGate → APRS-IS; map publication to MQTT; power cut; clock step while
+  the window is open; backup; offline map with an MBTiles map of Lillehammer on
+  Base and Field.
+- **Operation:** about 10 hours on four machines without restarts, errors or
+  growing memory.
 
-Download the core package and SHA256SUMS below. The Meshtastic driver is optional and requires arm64 and Python 3.13. The matching source/build ZIP is available in the same release. Verify checksums before installing.
+## Earlier releases
 
-## Kandidat 19 / Candidate 19
+### Preview20 (candidate 20b)
 
-# Candidate 19 – upgrade, clean install and messaging trial passed
+Application 2.5.0~preview20261212.20b; unchanged driver4.
 
-Application `2.5.0~preview20261129.19c`; unchanged optional driver
-`2.7.9~gutochat20261024.4`. This release is marked as an experimental prerelease.
+After an independent code review (20b): the compact format is only used when it
+is not longer than the old one. A record that could be sent before can therefore
+still be sent.
 
-## Changes
+Less airtime when Field synchronises positions with Base. The changes are
+backward compatible and off by default. Without the flags below, Field behaves
+as in candidate 19, and Base answers an older Field exactly as before.
 
-- Station identity is no longer part of the program files. Callsign, iGate SSID,
-  APRS-IS server, position, node, MQTT broker and root topic are no longer in the
-  code. Station identity cannot be set up in this package, so iGate and map
-  publication stay off with a clear reason; chat works without a callsign.
-- The program files contain no personal callsigns, node IDs, host names or
-  positions. Examples in help texts use neutral values.
-- Field: a Base status reply that arrives after the sequence timed out now
-  updates the stored status and the remote-control buttons. The timeout is 90 s
-  and configurable. Rows refused only because a backup layer is busy are retried
-  for a bounded time; without the backup layer, behaviour is unchanged.
-- After an independent code review, the package does not accept status requests
-  from a lagging clock, never calls a clock helper and does not read callsign or
-  map binding from another installation. An invalid port value gives an error code
-  instead of an exception.
-- Five unused older map-publication files were removed from each role.
-- Candidate 18 fixes for position history, Field sync and early recipient
-  acknowledgements are retained. The driver is unchanged.
+- `position_sync_compact`: Field asks for latest positions and position history
+  in a compact format, and Base answers compactly. The compact format is only
+  used when it gives exactly the same data and is not longer than the old frame;
+  otherwise the old format is sent.
+- `position_sync_latest_from_history` (requires `position_sync_compact`): Field
+  fetches history before latest positions. Base then does not send a latest
+  position that Field already received as a history point.
+- `position_sync_skip_unchanged` (requires `position_sync_compact`): Field skips
+  position requests when Base has nothing newer. This flag has not been tested
+  in operation.
 
-## Acceptance on 29 November 2026
+Set the flags to `true` in the Field settings
+(`/etc/gutochat/field/config.json`, owned by root); they take effect the
+next time the Field window starts. Base must run candidate 20 before any flag is
+turned on at Field. Against an older Base, position sync stops, but no data is
+lost. Rollback: remove the flags.
 
-Raspberry Pi 5, Debian 13 arm64, Python 3.13.5, the same test Pi as candidate 18.
-The trials ran in three steps: 19, then 19b with the fixes from the code review,
-and finally 19c, which only changes documentation. The program files in 19c are
-byte-identical to 19b.
+The candidate 19 changes still apply: the package never calls a clock helper,
+does not accept status requests from a lagging clock and has no station identity
+in the program files. iGate and map publication stay off, and chat works without
+a callsign.
 
-- Upgrades from 18docs1 to 19, 19 to 19b and 19b to 19c: verified checkpoint
-  before each upgrade. All 289 installed payload files match the package.
-  Settings, both databases and marker files are retained, and no table has fewer
-  rows. All five services are active. The user confirms both GUI windows open
-  and show database OK with 19 and with 19b.
-- 433-MHz messaging trial with 19 and with 19b: the test Base received the
-  recipient ACK after 4–5 s and a reply from T433. No message was sent twice.
-- Clean install of Base and Field for a separate test account (with 19): the core
-  services run as that account, ownership and permissions are correct, and
-  settings, unit files and data contain no trace of the original user or host
-  name.
-- Removal with `apt-get remove` (with 19) keeps settings and data. Reinstalling and
-  "Resume" bring them back into use. The original setup was then restored and
-  checked again.
-- Isolated checks (`tools/check.py`, seven suites) pass for 19c. Dedicated tests
-  of the 19b fixes (port values, status requests with an old time stamp, clock
-  helper and identity paths) pass, and their mutations are caught. The release
-  scanner finds no personal values in the source or the package.
+APRS/iGate, map publication, 868, Waveshare and SDR still lack installation
+acceptance; the APRS entry points use a disabled directory. The station panel of
+the reference installation is not included because the package settings are
+root-owned.
 
-Not tested: clean install and removal with 19b/19c, GUI as another user, physical
-Field sync, machine reboot and native library recompilation.
+Synthetic tests pass locally. No installation, upgrade or RF test has been run
+with this candidate yet. The package is not signed. Public release is pending.
 
-## Known limitations
+### Kandidat 19 / Candidate 19
 
-- Unattended X433 reconnection after a machine reboot remains unresolved. After
-  a service start the adapter connects on the first or second attempt.
-- Full installation recovery of packages, ownership, services and radio settings
-  is not accepted.
-- Legacy APRS-iGate v1/v2 queue migration has an unfixed `evaluated_epoch` index
-  defect. APRS/iGate and map publication cannot be set up through the package in
-  this release, and optional unconfigured APRS modules can show degraded/unknown.
-- The fix for stale remote Base status is included but not tested in the package.
-- Some error details remain English in Norwegian; old map rows can remain after
-  invalid viewport input.
-- `apt-get purge` also keeps settings and data. Data is removed only manually
-  from `/etc/gutochat-preview` and `/var/lib/gutochat-preview`.
-- Other radio combinations, 868, Waveshare, RTL-SDR/APRS and map publication do
-  not have equivalent installer acceptance. The driver requires arm64 and
-  Python 3.13.
-- The packages are not signed. Their contents can be rebuilt from the source
-  kit; one gzip header byte depends on the Python version, so a rebuilt `.deb`
-  can have a different sha256.
+## Candidate19 – prepared, not installed
 
-The reference installation runs its own setup and was not upgraded with this
-package. All plan tracks are retained; the preview does not complete the
-development plan.
+Application 2.5.0~preview20261129.19c; unchanged driver4.
 
-## Downloads
+After an independent code review: the package does not accept status requests
+from a lagging clock, never calls a clock helper and does not read callsign or map
+binding from another installation. An invalid port value now gives an error code
+instead of an exception.
 
-Publish both DEBs, the matching source/build ZIP and SHA256SUMS listed in RELEASE_ASSETS.json together.
+Station identity is no longer part of the program files. Callsign, iGate SSID,
+APRS-IS server, position, node, MQTT broker and root topic are no longer in the
+code. Station identity cannot be set up in this package, so iGate and map
+publication stay off with a clear reason; chat works without a callsign. The program files contain no personal
+callsigns, node IDs, host names or positions.
 
-## Kandidat 18 / Candidate 18
+Field: a Base status reply that arrives after the sequence timed out now updates
+the stored status and the remote-control buttons. The timeout is 90 s and
+configurable. Rows refused only because a backup layer is busy are retried for a
+bounded time. Without the backup layer, behaviour is unchanged.
 
-# Candidate 18 – upgrade and messaging trial passed
+Five unused older map-publication files were removed from each role.
 
-Application `2.5.0~preview20261024.18docs1`; unchanged optional driver
-`2.7.9~gutochat20261024.4`. This release is marked as an experimental prerelease.
+APRS/iGate, map publication, 868, Waveshare and SDR still lack installation
+acceptance; the APRS entry points use a disabled directory. The station panel of
+the reference installation is not included because the package settings are
+root-owned.
 
-## Changes
+Synthetic tests pass locally. No installation, upgrade or RF test has been run
+with this candidate yet. The package is not signed. Public release is pending.
 
-- Earlier fixes for Base startup, non-finite longitude input and early recipient
-  acknowledgements are retained.
-- Candidate 17 serializes Field sync-cursor validation and page storage.
-- Candidate 18 adds the missing nullable `ingested_epoch` before creating a legacy
-  position-history index. Initialization is serialized; prior values are retained
-  without inventing historical ingestion timestamps.
-- Bilingual package guides are included. Driver4 contains additional notices;
-  driver libraries are unchanged.
+### Kandidat 18 / Candidate 18
 
-## Acceptance on 24 October 2026
+## Candidate18 – prepared, not installed
 
-Raspberry Pi 5, Debian13 arm64, Python3.13.5:848 installed payload files verified;
-package-manager audit clean. Configurations and both databases retained. Both
-core services and the optional X433 adapter are healthy. The user confirms both
-GUI windows open and the test Base receives recipient ACK and reply from T433.
-NB/EN language settings are retained. This was an upgrade trial, not a fresh
-candidate18 install, physical Field sync or new machine reboot trial.
+Application2.5.0~preview20261024.18docs1; unchanged driver4.
+Legacy position-history tables receive nullable ingested_epoch before index
+creation, under a serialized initialization transaction. All prior values are
+retained; no synthetic historical ingestion time is backfilled. Three isolated
+upgrade/retention tests for both roles pass locally and on Pi. Candidate17
+remains the installed, GUI-accepted test baseline.
 
-Isolated Windows/Pi checks:18 installer contracts,10 ACK cases,5 storage tests,
-3 legacy-position upgrade tests,8 GUI/core tests,10 mesh/process-interruption
-tests and5 contention/full synthetic SQLite-restore tests. These are bounded
-checks, not exhaustive security or workload coverage. No native recompilation
-or general live-installation restoration is claimed.
+Updated bilingual GitHub documentation is now included in the application
+package. Source/build inputs and the local repository draft are version-aligned.
+No new installation, physical RF/sync or reboot acceptance claimed.
 
-## Known limitations
+Legacy APRS-iGate v1/v2 queues have a separate confirmed evaluated_epoch index
+migration defect. APRS upgrades are not accepted in this limited installer scope;
+no production database was inspected or modified by the synthetic reproduction.
+Remaining code review/operational gates and the public release decision remain open.
 
-- Unattended X433 reconnection after reboot remains unresolved; extra reboot
-  retesting was deferred.
-- Full installation recovery of packages, ownership, services and radio settings
-  is not accepted. Synthetic database restore passed; this is a narrower check.
-- Legacy APRS-iGate v1/v2 queue migration has an unfixed `evaluated_epoch` index
-  defect. APRS upgrades are outside this preview's supported installer scope.
-- Optional unconfigured APRS modules can show degraded/unknown status.
-- Remote Base status can display ON with stale details in production Field.
-- Some error details remain English in Norwegian; old map rows can remain after
-  invalid viewport input.
-- Other radio combinations,868,Waveshare,RTL-SDR/APRS and map publication do not
-  have equivalent installer acceptance here. The optional driver requires arm64
-  and Python3.13. Other Pi models and32-bit systems are not accepted by this trial.
 
-Production installations were not upgraded. All35 development-plan tracks remain;
-the preview does not complete the development plan. Larger remaining control/code
-review areas are not represented as exhaustively audited.
+### Kandidat 17 / Candidate 17
+
+## Release notes – candidate 17
+
+Application `2.5.0~preview20261024.17sync1`; optional driver `2.7.9~gutochat20261024.4`.
+Draft for a limited preview. No public release has been created.
+
+- Candidate 15 fixed non-finite/extreme longitude handling.
+- Candidate 16 fixed loss of very early recipient acknowledgements in both roles.
+- Candidate 17 serializes Field message-sync cursor validation and page storage.
+- Driver 4 includes additional notices; library bytes are unchanged from driver 3.
+- The earlier Base startup fix and separate Base/Field storage implementations are retained.
+
+Test platform: Raspberry Pi 5, Debian 13 aarch64, Python 3.13.5. Candidate 17 is installed;
+839 payload files and configuration/data retention were verified. Both GUIs open,
+Base in Norwegian and Field in English, and display database OK after full checks.
+18 installer contracts, five storage tests and ten acknowledgement checks pass locally
+and in isolation on the Pi. X433/T433 physical ACK/reply was accepted in candidate 16.
+No new 17 RF-message, physical Field-sync or reboot acceptance is claimed.
+
+### Known limitations
+
+- Unattended X433 reconnection after reboot remains unresolved; the user deferred reboot retesting.
+- Periodic SQLite contention and complete restart/replay/operational restore are not finally accepted.
+- Unconfigured optional test modules may display DEGRADED/unknown rather than OFF/not configured.
+- Production Field received Base status ON after refresh but still marked it stale; cause unconfirmed.
+- Some error details remain English in Norwegian GUI; old map rows may remain after invalid viewport input.
+- Other radio combinations,868,Waveshare,SDR/APRS and map publication lack equivalent installer acceptance.
+
+Production machines are separate installations. Test-Pi functionality does not mean
+production has been upgraded. All 35 roadmap tracks and preserved development history
+remain; the preview does not complete the full development plan.

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=GuToChat Radio Modules
+Name[nb]=GuToChat Radiomoduler
+Exec=/usr/bin/python3 -I /usr/lib/gutochat/module_setup_ui.py
+Terminal=false
+Categories=Network;

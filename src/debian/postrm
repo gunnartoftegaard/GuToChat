@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-# Intentionally retain /etc/gutochat-preview and /var/lib/gutochat-preview.
+# Intentionally retain /etc/gutochat and /var/lib/gutochat.
 case "$1" in
  remove|purge) /usr/bin/python3 -I - <<'CACHE_PY'
 """Embedded into package postrm; bounded removal of known root bytecode only."""
@@ -24,7 +24,7 @@ def cleanup(code):
 
 if __name__=='__main__':
     if os.geteuid()!=0:raise SystemExit('ROOT_REQUIRED')
-    cleanup(pathlib.Path('/usr/lib/gutochat-preview'))
+    cleanup(pathlib.Path('/usr/lib/gutochat'))
 
 CACHE_PY
  ;;

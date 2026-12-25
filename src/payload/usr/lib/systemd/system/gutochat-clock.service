@@ -1,0 +1,36 @@
+[Unit]
+Description=GuToChat clock service (moves the clock forward from GPS or LoRa, only without NTP)
+Requires=gutochat-clock.socket
+After=gutochat-clock.socket
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -I /usr/lib/gutochat/clock_service.py
+Environment=PYTHONDONTWRITEBYTECODE=1
+StateDirectory=gutochat/clock
+StateDirectoryMode=0755
+ReadWritePaths=-/var/lib/systemd/timesync
+CapabilityBoundingSet=CAP_SYS_TIME CAP_FOWNER
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service @clock
+UMask=0022
+Restart=on-failure
+RestartSec=3

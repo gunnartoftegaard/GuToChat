@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=GuToChat Field
+Name[nb]=GuToChat Field
+Comment=Opens GuToChat Field at login for the user registered for it (admin.py autostart field on|off)
+Comment[nb]=Åpner GuToChat Field ved innlogging for brukeren som er registrert for den (admin.py autostart field on|off)
+Exec=/usr/bin/python3 -I /usr/lib/gutochat/gui_autostart.py field
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

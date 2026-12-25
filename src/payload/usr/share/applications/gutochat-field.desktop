@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=GuToChat Field
+Name[nb]=GuToChat Field
+Exec=/usr/bin/python3 -I /usr/lib/gutochat/gui_entry.py field
+Terminal=false
+Categories=Network;
+StartupNotify=true

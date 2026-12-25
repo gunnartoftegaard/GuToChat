@@ -1,0 +1,12 @@
+[Unit]
+Description=GuToChat clock requests from GuToChat's own services
+
+[Socket]
+ListenStream=/run/gutochat-clock.sock
+SocketMode=0666
+SocketUser=root
+SocketGroup=root
+Accept=no
+
+[Install]
+WantedBy=sockets.target

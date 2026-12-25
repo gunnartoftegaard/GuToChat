@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=GuToChat Base
+Name[nb]=GuToChat Base
+Comment=Opens GuToChat Base at login for the user registered for it (admin.py autostart base on|off)
+Comment[nb]=Åpner GuToChat Base ved innlogging for brukeren som er registrert for den (admin.py autostart base on|off)
+Exec=/usr/bin/python3 -I /usr/lib/gutochat/gui_autostart.py base
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
