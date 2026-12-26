@@ -1,4 +1,4 @@
-# Bygge GuToChat 2.5.0 fra kilde
+# Bygge GuToChat 2.5.1 fra kilde
 
 Kjør fra kildemappens rot med Python 3 og en ny utmappe utenfor kildetreet:
 
@@ -8,7 +8,7 @@ python3 tools/build_project.py --output-dir /path/to/new-output-directory
 
 Verktøyet kontrollerer `src/FILES.json`, filmoduser og bygger Debian-arkivet med
 eksplisitte mapper. Det installerer ingenting og kompilerer ikke native driverbiblioteker.
-Forventet fil: `gutochat_2.5.0_all.deb`.
+Forventet fil: `gutochat_2.5.1_all.deb`.
 
 SHA-256: see / se SHA256SUMS in the release assets / utgivelsesvedleggene.
 

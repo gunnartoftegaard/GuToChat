@@ -1,6 +1,6 @@
-# Installing GuToChat 2.5.0
+# Installing GuToChat 2.5.1
 
-Applies to GuToChat 2.5.0 with driver 4. If the preview package (`gutochat-preview`) is installed, follow the [upgrade](OPERATION_AND_UPGRADES.md) instead.
+Applies to GuToChat 2.5.1 with driver 4. If the preview package (`gutochat-preview`) is installed, follow the [upgrade](OPERATION_AND_UPGRADES.md) instead. If the machine runs the older installation from the home folder (`~/lorachat-v2`), follow the [move from the older installation](OPERATION_AND_UPGRADES.md#moving-from-the-older-installation).
 
 A clean installation was tested on a Raspberry Pi 5 (4 GB) and a Raspberry Pi 3 Model B+, with a user other than the developer and the setup created with `admin.py setup` in Terminal.
 
@@ -15,7 +15,7 @@ No Waveshare, Meshtastic or RTL-SDR device is required to install and open the c
 Use packages and verified checksums from the same release. Open Terminal in the directory containing the verified package:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat_2.5.0_all.deb
+sudo apt-get --no-remove install ./gutochat_2.5.1_all.deb
 ```
 
 Use the filename from the release. Enter your own administrator password locally. The package manager may obtain declared system dependencies from the operating system's repositories. Investigate unexpected removals or major unrelated changes. Do not copy internal test helpers or production databases into a fresh installation.
@@ -31,6 +31,8 @@ Open “GuToChat Setup” from the applications menu, or run this on the local d
 Select Norsk or English and Base or Field. Choose “Install new setup”, check the role in the confirmation dialog and authenticate locally. Wait for “The operation is complete”. Close the wizard yourself afterwards. Repeat for the other role only if wanted.
 
 Do not use “Install new setup” to overwrite an existing setup. Use “Resume setup” after a controlled upgrade or reinstall. See [operation and upgrades](OPERATION_AND_UPGRADES.md).
+
+While the older installation (`lorad-v2`, `meshbridge-v2` …) runs, a new setup is saved but not started (`INSTALLED_NOT_STARTED`, `LEGACY_RUNNING_RUN_LEGACY_OFF_FIRST`), and “Resume setup” refuses. Stop the older installation first, as described in the [move](OPERATION_AND_UPGRADES.md#moving-from-the-older-installation).
 
 ## Open and check
 

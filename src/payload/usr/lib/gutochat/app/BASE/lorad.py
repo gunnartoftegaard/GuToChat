@@ -44,7 +44,7 @@ LOG = logging.getLogger("lorad")
 
 PROTOCOL = "LC2"
 
-APP_VERSION = "2.5.0"
+APP_VERSION = "2.5.1"
 
 
 

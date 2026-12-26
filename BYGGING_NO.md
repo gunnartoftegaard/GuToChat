@@ -1,6 +1,6 @@
-# Bygge kandidat 20 fra kilde
+# Bygge GuToChat 2.5.1 fra kilde
 
-Kjør fra denne kladdens rot med Python 3 og en ny utmappe utenfor kladden:
+Kjør fra kildemappens rot med Python 3 og en ny utmappe utenfor kildetreet:
 
 ```bash
 python3 tools/build_project.py --output-dir /path/to/new-output-directory
@@ -8,7 +8,7 @@ python3 tools/build_project.py --output-dir /path/to/new-output-directory
 
 Verktøyet kontrollerer `src/FILES.json`, filmoduser og bygger Debian-arkivet med
 eksplisitte mapper. Det installerer ingenting og kompilerer ikke native driverbiblioteker.
-Forventet fil: `gutochat-candidate-r20b.deb`.
+Forventet fil: `gutochat_2.5.1_all.deb`.
 
 SHA-256: see / se SHA256SUMS in the release assets / utgivelsesvedleggene.
 
@@ -19,8 +19,8 @@ de utpakkede `control.tar`- og `data.tar`-arkivene.
 Den samsvarende kilde-/byggpakken har også driverens hjul- og kildearkiver,
 protokolldefinisjoner, libyaml-/Google Protobuf-kilder, notices og byggeoppskrifter.
 Driverbibliotekene kan settes sammen fra de verifiserte hjulfilene; native
-nykompilering er ikke utført i dette arbeidet. Se RELEASE_ASSETS.json utenfor
-repository-kladden og lisensoversikten i LISENS_NO.md.
+nykompilering er ikke utført i dette arbeidet. Se RELEASE_ASSETS.json i
+utgivelsesvedleggene og lisensoversikten i LISENS_NO.md.
 
 ## Isolerte prøver
 

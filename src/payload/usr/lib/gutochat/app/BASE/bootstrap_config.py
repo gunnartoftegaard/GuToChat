@@ -19,7 +19,7 @@ from typing import Any, Mapping
 from hardware_profile_runtime import resolve_runtime_config
 
 
-PRODUCT_VERSION = "2.5.0"
+PRODUCT_VERSION = "2.5.1"
 PROFILE_OWNED_KEYS = frozenset(
     {
         "hardware_profile",

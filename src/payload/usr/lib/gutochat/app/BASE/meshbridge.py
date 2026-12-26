@@ -79,7 +79,7 @@ from protocol import (
 
 LOG = logging.getLogger("meshbridge")
 BROADCAST_NUM = 0xFFFFFFFF
-APP_VERSION = "2.5.0"
+APP_VERSION = "2.5.1"
 from app.map_publication_identity import load_identity as _load_map_identity
 # P08 28.11.2026: the node that may publish comes from the root-owned binding, never from code. The binding
 # is read again (with its trust checks) for every control operation; a later change needs a restart.
@@ -1930,7 +1930,7 @@ class MeshBridge:
         try:
             if self.interface is not None:
                 nodes: list[dict[str, Any]] = []
-                for candidate_num, candidate in self.interface.nodesByNum.items():
+                for candidate_num, candidate in list(self.interface.nodesByNum.items()):
                     if not isinstance(candidate, dict):
                         continue
                     user = candidate.get("user", {})
@@ -1960,7 +1960,7 @@ class MeshBridge:
         if self.interface is None:
             return result
         try:
-            for node_num, node in self.interface.nodesByNum.items():
+            for node_num, node in list(self.interface.nodesByNum.items()):
                 user = node.get("user", {}) if isinstance(node, dict) else {}
                 result.append(
                     {

@@ -1,6 +1,6 @@
 # Drift, oppgradering og avinstallasjon
 
-Gjelder GuToChat 2.5.0. Ikke bruk prøvemaskinens private hjelpeskript som generelle installasjonsverktøy.
+Gjelder GuToChat 2.5.1. Ikke bruk prøvemaskinens private hjelpeskript som generelle installasjonsverktøy.
 
 ## Før oppgradering
 
@@ -13,7 +13,7 @@ Installer bare de verifiserte pakkene for den aktuelle utgivelsen. Kontroller at
 Fra 2.5.0 heter pakken `gutochat`. Den nye pakken erstatter `gutochat-preview`, så pakkebehandleren må få fjerne den gamle pakken. Kjør derfor kommandoen uten `--no-remove`, fra mappen med pakkene:
 
 ```bash
-sudo apt-get install ./gutochat_2.5.0_all.deb
+sudo apt-get install ./gutochat_2.5.1_all.deb
 ```
 
 Legg til `./gutochat-driver-r4.deb` bare hvis oppsettet bruker driveren og maskinen passer. Les oversikten før du godtar: den skal fjerne `gutochat-preview` og ikke noe annet. Avbryt og undersøk hvis den foreslår flere fjerninger.
@@ -32,7 +32,7 @@ Prøvd på Raspberry Pi 5 med ekte data (Base med én Meshtastic-radio, og Field
 
 ### Gå tilbake til preview-pakken
 
-Bare hvis du må nedgradere. Stopp først 2.5.0-oppsettene, flytt så tilbake:
+Bare hvis du må nedgradere. Stopp først 2.5.1-oppsettene, flytt så tilbake:
 
 ```bash
 sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py deactivate all
@@ -43,6 +43,88 @@ Tilbakeflyttingen legger de opprinnelige oppsettfilene tilbake og flytter mappen
 
 Tilbakeflyttingen er prøvd på en kopi av ekte oppsett og data på Raspberry Pi 5: oppsett og data ble byte-like med det de var før. Den er ikke prøvd på en installasjon i drift. Kvitteringen og kopiene havner i `migration.failed-<nummer>/` inne i den gamle datamappa; navnet betyr ikke at noe feilet. Mappa inneholder private kopier; slett den selv når du har kontrollert at alt virker.
 
+## Flytte fra den eldre driften
+
+Gjelder en Base eller Field som kjører den eldre GuToChat-driften fra hjemmemappen (LoRa Chat 2.x i `~/lorachat-v2`, med tjenester som `lorad-v2` og `meshbridge-v2`). Flyttingen kopierer meldinger, noder, posisjoner, kontakter, vindustilstand, APRS-data og offline-kart inn i pakken. Den eldre driften stoppes, men endres og slettes ikke, og den kan settes i gang igjen.
+
+I kommandoene under er `<rolle>` `base` eller `field`, `<bruker>` er brukeren som kjører den eldre driften, og `/home/<bruker>` er brukerens hjemmemappe. Bruk samme bruker i `setup`.
+
+**Før du starter**
+
+- Ta en full kopi (image) av minnekortet. Det er den sikreste tilbakeveien.
+- Har du både Base og Field: flytt Field først, la begge stå stoppet til begge er flyttet, og start dem igjen til slutt. Da synkroniserer ikke gammel og ny drift mot hverandre over radio.
+- Lukk GuToChat-vinduene. Det er ingen meldinger mellom Base og Field mens flyttingen pågår.
+- Maskinen trenger nett mens pakkene installeres (apt kan hente avhengigheter). Radioene trenger det ikke.
+- Store databaser tar tid på Raspberry Pi 3. En Base med en APRS-database på ca. 400 MB brukte omtrent 20 minutter på prøven og 10 minutter på kopien.
+
+**1. Installer pakken.** Se [installasjonen](INSTALLASJON.md). På en Base med Meshtastic-radioer installeres også driveren. Avbryt hvis pakkebehandleren vil fjerne noe.
+
+**2. Lag oppsettet.**
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py setup <rolle> nb <bruker>
+```
+
+Mens den eldre driften kjører, lagres oppsettet uten å startes. Svaret er da `INSTALLED_NOT_STARTED` med `LEGACY_RUNNING_RUN_LEGACY_OFF_FIRST`. Det er riktig: den eldre `meshbridge-v2` eier `/run/gutochat`, og de nye tjenestene kan ikke starte før den er stoppet. Ikke kjør `setup` på nytt. Kjører ikke den eldre driften, starter oppsettet som vanlig (`INSTALLED`); kjør da `deactivate <rolle>` før steg 4.
+
+**3. Stopp den eldre driften.**
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py legacy <rolle> status /home/<bruker>
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py legacy <rolle> off /home/<bruker>
+```
+
+`status` endrer ingenting. `off` stopper og slår av de eldre tjenestene, og flytter den eldre oppstarten ved innlogging (`~/.config/autostart/lorachat-v2.desktop`) og det eldre menypunktet (`~/.local/share/applications/lorachat-v2.desktop`) til side som `….PRE_ADOPT250_<tid>`. Ingenting slettes. Kvitteringen legges i `/var/lib/gutochat/broker/<rolle>/backups/legacy-<tid>/`. Menyen kan trenge en ny innlogging før det eldre menypunktet forsvinner.
+
+**4. Ta over dataene.** Prøv først. Prøven endrer ingenting:
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py adopt <rolle> /home/<bruker> --dry-run
+```
+
+Fortsett bare hvis svaret er `ADOPT_CHECKED`, og kjør så:
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py adopt <rolle> /home/<bruker>
+```
+
+Svaret er `ADOPTED`. Kopien lages av brukeren, ikke av root. Hver database kontrolleres før og etter kopien. Filer rollen hadde fra før, flyttes til `pre-adopt-<tid>/` i datamappen. `adopt` nekter hvis den eldre driften fortsatt kjører (`LEGACY_RUNNING_STOP_FIRST`), hvis GuToChat-vinduet er åpent (`GUI_RUNNING_CLOSE_FIRST`) eller hvis rollen er startet (`ROLE_ACTIVE_DEACTIVATE_FIRST`; kjør `deactivate <rolle>` først). Svaret lister også de neste kommandoene (`next`).
+
+**5. Nøkler og stasjon.** Bruk kommandoene fra `next`. Nøklene leses fra filene. De vises ikke og skrives ikke i kommandoen:
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py pair <rolle> import /home/<bruker>/.config/lorachat-v2/credentials fbpa1-k1 fbpa1s-k1
+```
+
+Deretter `station <rolle> …` med kallesignal og øvrige verdier slik `next` viser dem. Verdiene er hentet fra det eldre oppsettet og kontrollert av pakkens regler. Se [stasjon og kallesignal](INSTALLASJON.md#stasjon-og-kallesignal).
+
+**6. Radioer.** Sett opp radioene på nytt med `private-radio`, `register-radio` (Meshtastic på Base), `gateway` og `parity`, som i [installasjonen](INSTALLASJON.md). Radiooppsettet tas ikke over automatisk.
+
+**7. Start og velg radioene.**
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py resume <rolle>
+```
+
+`register-radio` registrerer bare radioen. Den må også velges: åpne GuToChat, gå til fanen «Oppsett og enheter», velg radioene, og trykk «Lagre forslag…», «Kontroller installasjon» og «Ta i bruk og lukk GuToChat…». Åpne vinduet igjen. Kontroller at gamle meldinger, noder og kartpunkter vises, og send en testmelding hver vei med mottakskvittering.
+
+**8. APRS, iGate, kart og klokke (Base).** Slå på `aprs-is`, `sdr`, `igate`, `map-pub` og `gps-clock` som i [installasjonen](INSTALLASJON.md#aprs-mottak-base-og-aprs-til-field). Disse sender under ditt kallesignal. iGate-passcode og MQTT-innlogging tas ikke over og må skrives inn på nytt. iGate sender ikke pakker som ble hørt før flyttingen.
+
+**9. Omstart.** Et nytt oppsett åpner vinduet ved innlogging. Start maskinen på nytt én gang, og kontroller at tjenestene og vinduet kommer opp av seg selv, og at testmeldinger får kvittering.
+
+**Tas ikke over av `adopt`:** nøkler (importeres i steg 5), radioer, GPS-klokke, paritet, iGate, APRS-IS og kartpublisering (steg 6–8). De eldre filene i `/etc/gutochat` og `/var/lib/gutochat` har andre navn enn pakkens og blir liggende urørt.
+
+**Tilbakevei.** Stopp den nye rollen og sett den eldre driften i gang igjen:
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py deactivate <rolle>
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py legacy <rolle> on /home/<bruker>
+```
+
+`legacy on` setter tilbake alt som hver `legacy off` siden forrige `on` endret: tjenestene, oppstarten ved innlogging og menypunktet. Meldinger som kom inn i den nye driften i mellomtiden, finnes bare der.
+
+**Etterpå.** Den eldre driften blir stående stoppet. Fjern den først når du er sikker på at du ikke trenger den, og ta en sikkerhetskopi før.
+
 ## Senere oppgraderinger
 
 Fra 2.5.0 til en nyere `gutochat`-versjon, fra mappen med pakkene:
@@ -51,7 +133,7 @@ Fra 2.5.0 til en nyere `gutochat`-versjon, fra mappen med pakkene:
 sudo apt-get --no-remove install ./gutochat_<versjon>_all.deb
 ```
 
-Oppgraderingen stopper oppsettene. Gjenoppta dem etterpå.
+For eksempel fra 2.5.0 til 2.5.1: `./gutochat_2.5.1_all.deb`. Oppgraderingen stopper oppsettene. Gjenoppta dem etterpå.
 
 ## Gjenoppta
 

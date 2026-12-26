@@ -1,6 +1,6 @@
-# Installere GuToChat 2.5.0
+# Installere GuToChat 2.5.1
 
-Gjelder GuToChat 2.5.0 med driver 4. Har du preview-pakken (`gutochat-preview`) installert, følg [oppgraderingen](DRIFT_OG_OPPGRADERING.md) i stedet.
+Gjelder GuToChat 2.5.1 med driver 4. Har du preview-pakken (`gutochat-preview`) installert, følg [oppgraderingen](DRIFT_OG_OPPGRADERING.md) i stedet. Kjører maskinen den eldre driften fra hjemmemappen (`~/lorachat-v2`), følg [flyttingen fra den eldre driften](DRIFT_OG_OPPGRADERING.md#flytte-fra-den-eldre-driften).
 
 Installasjonen er prøvd fra ny på Raspberry Pi 5 (4 GB) og Raspberry Pi 3 Model B+, med en annen bruker enn utvikleren og oppsettet laget med `admin.py setup` i Terminal.
 
@@ -15,7 +15,7 @@ Du trenger ingen Waveshare-, Meshtastic- eller RTL-SDR-enhet for å installere o
 Bruk bare pakker med kontrollsummer fra den samme utgivelsen. Åpne Terminal i mappen der den kontrollerte pakken ligger, og kjør:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat_2.5.0_all.deb
+sudo apt-get --no-remove install ./gutochat_2.5.1_all.deb
 ```
 
 Bruk filnavnet fra utgivelsen. Skriv ditt eget administratorpassord lokalt. Pakkebehandleren kan hente oppførte systemavhengigheter fra operativsystemets pakkekilder. Avbryt og undersøk hvis den foreslår uventet fjerning eller andre store endringer. Ikke kopier interne testhjelpere eller driftsdatabaser til en ny installasjon.
@@ -31,6 +31,8 @@ Bruk filnavnet fra utgivelsen. Skriv ditt eget administratorpassord lokalt. Pakk
 Velg Norsk eller English og Base eller Field. Velg «Installer nytt oppsett» / «Install new setup», kontroller rollen i dialogen og bekreft lokalt. Vent på «Handlingen er fullført» / «The operation is complete». Du må deretter lukke veiviseren selv. Gjenta for den andre rollen bare hvis du ønsker den.
 
 Et eksisterende oppsett skal ikke overskrives med «Installer nytt oppsett». Bruk «Gjenoppta oppsett» etter en kontrollert oppgradering eller reinstallasjon. Se [oppgradering og avinstallasjon](DRIFT_OG_OPPGRADERING.md).
+
+Mens den eldre driften (`lorad-v2`, `meshbridge-v2` …) kjører, lagres et nytt oppsett uten å startes (`INSTALLED_NOT_STARTED`, `LEGACY_RUNNING_RUN_LEGACY_OFF_FIRST`), og «Gjenoppta oppsett» nekter. Stopp den eldre driften først, som beskrevet i [flyttingen](DRIFT_OG_OPPGRADERING.md#flytte-fra-den-eldre-driften).
 
 ## Åpne og kontroller
 

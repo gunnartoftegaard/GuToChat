@@ -144,7 +144,7 @@ from protocol import (
     control_transport_policy,
 )
 
-APP_VERSION = "2.5.0"
+APP_VERSION = "2.5.1"
 APP_DISPLAY_VERSION = "2.5"
 OFFLINE_MAP_RESIZE_DEBOUNCE_MS = 120
 MESH_TEXT_LIMIT = 220

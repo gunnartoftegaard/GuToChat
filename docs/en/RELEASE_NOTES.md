@@ -1,4 +1,83 @@
-# GuToChat 2.5.0
+# GuToChat 2.5.1
+
+Application: 2.5.1. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
+
+Corrective release after 2.5.0. Upgrade from 2.5.0 with
+`sudo apt-get --no-remove install ./gutochat_2.5.1_all.deb` and resume each
+role afterwards. Settings and data are kept; see
+[Operation and upgrades](OPERATION_AND_UPGRADES.md#later-upgrades).
+
+- **Moving from the older installation.** The new commands
+  `admin.py legacy <role> status|off|on <home>` and
+  `admin.py adopt <role> <home> [--dry-run]` take over messages, nodes,
+  positions, contacts, APRS data and offline maps from an older GuToChat that
+  runs from the home folder (`~/lorachat-v2`). The older installation is
+  stopped, but not changed or deleted. See
+  [the move](OPERATION_AND_UPGRADES.md#moving-from-the-older-installation).
+- **`legacy off`** moves both the older login start and the older menu entry
+  aside. `legacy on` puts back everything that every `off` since the last `on`
+  changed.
+- **`setup` and `resume` while the older installation runs.** The setup is
+  saved but not started (`INSTALLED_NOT_STARTED`,
+  `LEGACY_RUNNING_RUN_LEGACY_OFF_FIRST`), and `resume` refuses with the same
+  code. Before, the start failed with `BROKER_READY_TIMEOUT`.
+- **The node list at start.** While a Meshtastic radio connected, the journal
+  could show «Kunne ikke lese nodelisten» (`dictionary changed size during
+  iteration`). The error was caught but left tracebacks. The node list is now
+  read as a copy.
+- **Version 2.5.1** in the window (“Program version 2.5.1”), in the help text,
+  in the setup wizard and in the version reported to APRS-IS. The window title
+  is still “GuToChat 2.5”.
+
+Everything else is as in 2.5.0 (see below).
+
+## Known limitations
+
+- RTL-SDR Blog V4 and V4 Lite hear nothing with Debian's driver; see «APRS
+  receive» in [the installation guide](INSTALLATION.md). RTL-SDR Blog V3 has
+  been tested.
+- Legacy APRS-iGate queues have a separate unfixed migration defect and are not
+  accepted for upgrades.
+- A Meshtastic radio can occasionally stop answering when it connects («Timed
+  out waiting for connection completion» in the journal). Unplug it and plug it
+  in again.
+- Waveshare 433 MHz, Raspberry Pi 4, 32-bit systems and other operating systems
+  have not been tested.
+- The move from the older installation is done in Terminal. Keys, radios, GPS
+  clock, parity, iGate, APRS-IS and map publication are not taken over by
+  `adopt` and are set up with `admin.py`, as described in the move.
+- The offline map shows one map tile at a time, and no maps come with the
+  package.
+- The package is not signed. Check the files with `SHA256SUMS` from the same
+  release.
+
+## Test basis
+
+- **Synthetic tests:** the whole test suite and `tools/check.py` against the
+  built package; two builds give byte-identical packages. The menu entry,
+  `legacy on` with several receipts and `setup`/`resume` while the older
+  installation runs are covered by synthetic tests.
+- **Move with real data** on two Raspberry Pi 3 Model B+ (Base and Field), first
+  on test cards with a copy of the data and then on machines in use: all
+  messages, nodes, positions and APRS points came along, the integrity check was
+  ok, and messages went both ways with ACK afterwards and after a restart. The
+  iGate sent no packets heard before the move.
+- **Upgrade from 2.5.0:** the maintainer scripts and service templates are the
+  same as in 2.5.0. The package manager's simulation shows an upgrade from
+  2.5.0, not a new installation. Upgrades with data between 2.5.0 builds were
+  tested on Pi 5 and Pi 3.
+- **Upgrade from 2.5.0 with data on test cards:** on two Raspberry Pi 3 Model B+
+  (Base and Field) with 2.5.0 and data, 2.5.1 was installed with
+  `sudo apt-get --no-remove install ./gutochat_2.5.1_all.deb`, and the roles were
+  resumed with `resume`. All services started without restarts, and messages
+  went both ways with ACK.
+- **Node list:** synthetic test with a node list that grows while it is read.
+  On the test cards the error did not appear after a start with the fix.
+- Other test basis as for 2.5.0 (see below).
+
+## Earlier releases
+
+### GuToChat 2.5.0
 
 Application: 2.5.0. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
 
@@ -49,7 +128,7 @@ default, the package never calls a clock helper, does not accept status
 requests from a lagging clock and has no station identity in the program files.
 iGate and map publication stay off, and chat works without a callsign.
 
-## Known limitations
+#### Known limitations (2.5.0)
 
 - RTL-SDR Blog V4 and V4 Lite hear nothing with Debian's driver; see «APRS
   receive» in [the installation guide](INSTALLATION.md). RTL-SDR Blog V3 has
@@ -68,7 +147,7 @@ iGate and map publication stay off, and chat works without a callsign.
 - The package is not signed. Check the files with `SHA256SUMS` from the same
   release.
 
-## Test basis
+#### Test basis (2.5.0)
 
 - **Synthetic tests:** the whole test suite and `tools/check.py` against the
   built package; two builds give byte-identical packages.
@@ -86,8 +165,6 @@ iGate and map publication stay off, and chat works without a callsign.
   Base and Field.
 - **Operation:** about 10 hours on four machines without restarts, errors or
   growing memory.
-
-## Earlier releases
 
 ### Preview20 (candidate 20b)
 

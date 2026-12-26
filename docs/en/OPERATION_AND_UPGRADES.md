@@ -1,6 +1,6 @@
 # Operation, upgrades and removal
 
-Applies to GuToChat 2.5.0. Private test-machine helper scripts are not general installation tools.
+Applies to GuToChat 2.5.1. Private test-machine helper scripts are not general installation tools.
 
 ## Before upgrading
 
@@ -13,7 +13,7 @@ Install only verified packages for the intended release. Check that package inst
 From 2.5.0 the package is named `gutochat`. The new package replaces `gutochat-preview`, so the package manager must be allowed to remove the old package. Run the command without `--no-remove`, from the directory containing the packages:
 
 ```bash
-sudo apt-get install ./gutochat_2.5.0_all.deb
+sudo apt-get install ./gutochat_2.5.1_all.deb
 ```
 
 Add `./gutochat-driver-r4.deb` only when the setup uses the driver and the machine is compatible. Read the summary before accepting: it should remove `gutochat-preview` and nothing else. Cancel and investigate if it proposes other removals.
@@ -32,7 +32,7 @@ Tested on a Raspberry Pi 5 with real data (Base with one Meshtastic radio, and F
 
 ### Going back to the preview package
 
-Only if you must downgrade. First stop the 2.5.0 setups, then move back:
+Only if you must downgrade. First stop the 2.5.1 setups, then move back:
 
 ```bash
 sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py deactivate all
@@ -43,6 +43,88 @@ The rollback restores the original setup files and moves the directories back to
 
 The move back was tested on a copy of real settings and data on a Raspberry Pi 5: settings and data were byte-identical to what they were before. It has not been tested on an installation in use. The receipt and the copies end up in `migration.failed-<number>/` inside the old data folder; the name does not mean that anything failed. The folder holds private copies; delete it yourself once you have checked that everything works.
 
+## Moving from the older installation
+
+Applies to a Base or Field that runs the older GuToChat installation from the home folder (LoRa Chat 2.x in `~/lorachat-v2`, with services such as `lorad-v2` and `meshbridge-v2`). The move copies messages, nodes, positions, contacts, window state, APRS data and offline maps into the package. The older installation is stopped, but it is not changed or deleted, and it can be started again.
+
+In the commands below, `<role>` is `base` or `field`, `<user>` is the user who runs the older installation, and `/home/<user>` is that user's home folder. Use the same user in `setup`.
+
+**Before you start**
+
+- Make a full copy (image) of the memory card. It is the safest way back.
+- If you have both Base and Field: move Field first, leave both stopped until both are moved, and start them again at the end. Then the old and the new installation do not synchronise with each other over the radio.
+- Close the GuToChat windows. There are no messages between Base and Field while the move is in progress.
+- The machine needs a network connection while the packages are installed (apt may fetch dependencies). The radios do not.
+- Large databases take time on a Raspberry Pi 3. A Base with an APRS database of about 400 MB took about 20 minutes for the trial run and 10 minutes for the copy.
+
+**1. Install the package.** See the [installation](INSTALLATION.md). On a Base with Meshtastic radios, install the driver too. Cancel if the package manager wants to remove anything.
+
+**2. Create the setup.**
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py setup <role> en <user>
+```
+
+While the older installation runs, the setup is saved but not started. The answer is then `INSTALLED_NOT_STARTED` with `LEGACY_RUNNING_RUN_LEGACY_OFF_FIRST`. That is correct: the older `meshbridge-v2` owns `/run/gutochat`, and the new services cannot start until it is stopped. Do not run `setup` again. If the older installation does not run, the setup starts as usual (`INSTALLED`); then run `deactivate <role>` before step 4.
+
+**3. Stop the older installation.**
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py legacy <role> status /home/<user>
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py legacy <role> off /home/<user>
+```
+
+`status` changes nothing. `off` stops and disables the older services, and moves the older login start (`~/.config/autostart/lorachat-v2.desktop`) and the older menu entry (`~/.local/share/applications/lorachat-v2.desktop`) aside as `….PRE_ADOPT250_<time>`. Nothing is deleted. The receipt is kept in `/var/lib/gutochat/broker/<role>/backups/legacy-<time>/`. The menu may need a new login before the older menu entry disappears.
+
+**4. Take over the data.** Do a trial run first. It changes nothing:
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py adopt <role> /home/<user> --dry-run
+```
+
+Continue only if the answer is `ADOPT_CHECKED`, then run:
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py adopt <role> /home/<user>
+```
+
+The answer is `ADOPTED`. The copy is made by the user, not by root. Each database is checked before and after the copy. Files the role already had are moved to `pre-adopt-<time>/` in the data folder. `adopt` refuses if the older installation still runs (`LEGACY_RUNNING_STOP_FIRST`), if the GuToChat window is open (`GUI_RUNNING_CLOSE_FIRST`) or if the role is started (`ROLE_ACTIVE_DEACTIVATE_FIRST`; run `deactivate <role>` first). The answer also lists the next commands (`next`).
+
+**5. Keys and station.** Use the commands from `next`. The keys are read from the files. They are not shown and not written in the command:
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py pair <role> import /home/<user>/.config/lorachat-v2/credentials fbpa1-k1 fbpa1s-k1
+```
+
+Then `station <role> …` with the call sign and the other values as `next` shows them. The values come from the older setup and are checked by the package's rules. See [station and call sign](INSTALLATION.md#station-and-call-sign).
+
+**6. Radios.** Set up the radios again with `private-radio`, `register-radio` (Meshtastic on Base), `gateway` and `parity`, as in the [installation](INSTALLATION.md). The radio setup is not taken over automatically.
+
+**7. Start and choose the radios.**
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py resume <role>
+```
+
+`register-radio` only registers the radio. It must also be chosen: open GuToChat, go to the “Setup and devices” tab, choose the radios, and press “Save proposal…”, “Check installation” and “Apply and close GuToChat…”. Open the window again. Check that old messages, nodes and map points are shown, and send a test message each way with a delivery receipt.
+
+**8. APRS, iGate, map and clock (Base).** Turn on `aprs-is`, `sdr`, `igate`, `map-pub` and `gps-clock` as in the [installation](INSTALLATION.md#aprs-receive-base-and-aprs-to-field). These transmit under your call sign. The iGate passcode and the MQTT login are not taken over and must be typed in again. The iGate does not send packets heard before the move.
+
+**9. Restart.** A new setup opens the window at login. Restart the machine once, and check that the services and the window come up by themselves, and that test messages get a receipt.
+
+**Not taken over by `adopt`:** keys (imported in step 5), radios, GPS clock, parity, iGate, APRS-IS and map publication (steps 6–8). The older files in `/etc/gutochat` and `/var/lib/gutochat` have other names than the package's and are left untouched.
+
+**Way back.** Stop the new role and start the older installation again:
+
+```bash
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py deactivate <role>
+sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py legacy <role> on /home/<user>
+```
+
+`legacy on` puts back everything that every `legacy off` since the last `on` changed: the services, the login start and the menu entry. Messages that arrived in the new installation in the meantime exist only there.
+
+**Afterwards.** The older installation stays stopped. Remove it only when you are sure you do not need it, and make a backup first.
+
 ## Later upgrades
 
 From 2.5.0 to a newer `gutochat` version, from the directory containing the packages:
@@ -51,7 +133,7 @@ From 2.5.0 to a newer `gutochat` version, from the directory containing the pack
 sudo apt-get --no-remove install ./gutochat_<version>_all.deb
 ```
 
-The upgrade stops the setups. Resume them afterwards.
+For example from 2.5.0 to 2.5.1: `./gutochat_2.5.1_all.deb`. The upgrade stops the setups. Resume them afterwards.
 
 ## Resume
 

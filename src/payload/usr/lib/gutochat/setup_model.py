@@ -15,7 +15,7 @@ TEXT={
   missing='Det finnes ikke et fullstendig registrert oppsett for denne rollen. Installer nytt, eller få et ufullstendig oppsett undersøkt.',
   locked='En annen oppsettsjobb kjører. Vent til den er ferdig og prøv igjen.',
   changed='Oppsettet har endringer som må undersøkes før tjenestene kan startes eller stoppes.',
-  os='GuToChat 2.5.0 kan installeres på Ubuntu 24.04 og Raspberry Pi med 64-bits Debian 13. Andre systemer er ikke godkjent.',
+  os='GuToChat 2.5.1 kan installeres på Ubuntu 24.04 og Raspberry Pi med 64-bits Debian 13. Andre systemer er ikke godkjent.',
   dependencies='Nødvendige programpakker mangler. Installer GuToChat-pakken via systemets pakkebehandler.',
   start='Oppstarten ble ikke bekreftet. Bruk Gjenoppta etter at årsaken er undersøkt.'),
  'en':dict(title='GuToChat – core setup',language='Language',role='Choose a role',
@@ -31,11 +31,12 @@ TEXT={
   missing='No complete registered setup exists for this role. Install a new setup, or have an incomplete setup reviewed.',
   locked='Another setup job is running. Wait for it to finish and try again.',
   changed='The setup has changes that need review before services can be started or stopped.',
-  os='GuToChat 2.5.0 can be installed on Ubuntu 24.04 and Raspberry Pi with 64-bit Debian 13. Other systems are not approved.',
+  os='GuToChat 2.5.1 can be installed on Ubuntu 24.04 and Raspberry Pi with 64-bit Debian 13. Other systems are not approved.',
   dependencies='Required packages are missing. Install the GuToChat package using the system package manager.',
   start='Startup was not confirmed. Use Resume after the cause has been investigated.')}
 
 TEXT['nb'].update(
+  legacy='Den eldre GuToChat-driften (lorachat-v2) kjører. Et nytt oppsett er lagret, men ikke startet. Stopp den eldre driften i Terminal med «admin.py legacy <rolle> off <hjemmemappe>», og velg så Gjenoppta. Se «Flytte fra den eldre driften» i DRIFT_OG_OPPGRADERING.',
   radio_title='Privat radiosamband (Waveshare LoRa-HAT)',
   radio_help='Slår radiosambandet mellom Base og Field på eller av for valgt rolle. Base og Field må ha samme frekvens og lufthastighet. UART og konsoll må være klargjort på forhånd (se installasjonsveiledningen). Lukk GuToChat-vinduet for rollen først.',
   frequency='Frekvens (MHz)',power='Sendeeffekt (dBm)',air_speed='Lufthastighet (bit/s)',
@@ -52,6 +53,7 @@ TEXT['nb'].update(
   radio_values='Ugyldig verdi. Frekvens 850–930 eller 410–493 MHz, effekt 10/13/17/22 dBm, lufthastighet 1200–62500.',
   radio_restored='Radioen kunne ikke startes. Det forrige oppsettet er lagt tilbake og startet. Data er bevart.')
 TEXT['en'].update(
+  legacy='The older GuToChat installation (lorachat-v2) is running. A new setup is saved but not started. Stop the older installation in Terminal with “admin.py legacy <role> off <home folder>”, then choose Resume. See “Moving from the older installation” in OPERATION_AND_UPGRADES.',
   radio_title='Private radio link (Waveshare LoRa HAT)',
   radio_help='Turns the radio link between Base and Field on or off for the selected role. Base and Field must use the same frequency and air speed. The UART and console must be prepared first (see the installation guide). Close the GuToChat window for the role first.',
   frequency='Frequency (MHz)',power='Transmit power (dBm)',air_speed='Air speed (bit/s)',
@@ -101,7 +103,7 @@ def outcome(code,stdout,language):
         if isinstance(roles,list) and len(roles)==1 and isinstance(roles[0],dict) and roles[0].get('state') in ('DEACTIVATED','NOT_CONFIGURED'):
             return True,words['success']
     reason=result.get('reason','OPERATION_FAILED') if isinstance(result,dict) else 'INVALID_RESULT'
-    lookup={'EXISTING_INSTALLATION_REVIEW_REQUIRED':'existing','ADMIN_JOB_RUNNING':'locked',
+    lookup={'LEGACY_RUNNING_RUN_LEGACY_OFF_FIRST':'legacy','EXISTING_INSTALLATION_REVIEW_REQUIRED':'existing','ADMIN_JOB_RUNNING':'locked',
             'REGISTRATION_MISSING':'missing','PREVIEW_REQUIRES_SUPPORTED_OS':'os','DEPENDENCIES_MISSING':'dependencies',
             'BROKER_READY_TIMEOUT':'start','CORE_HEALTH_CHECK_FAILED':'start','SERVICE_NOT_ACTIVE':'start',
             'PRIVATE_RADIO_REQUIRES_RASPBERRY_PI':'radio_pi','RADIO_SERIAL_PORT_MISSING':'radio_uart','RADIO_SERIAL_PORT_NOT_FOUND':'radio_uart',

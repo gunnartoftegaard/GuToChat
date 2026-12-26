@@ -349,6 +349,8 @@ def setup(role,language,username,layout):
         path=layout.UNIT_DIR/name
         if path.exists() or path.is_symlink() or systemctl('show','--property=FragmentPath','--value',name).stdout.strip():
             raise RuntimeError('UNIT_ALREADY_EXISTS')
+    import adopt
+    legacy=adopt.legacy_running(systemctl)  # FIX251: the older meshbridge-v2 owns /run/gutochat; save, do not start
     with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
     for path in (layout.CONFIG,layout.STATE,layout.STATE/'data',layout.STATE/'broker',cfgdir,broker,broker/'jobs',broker/'backups'):
         directory(path)
@@ -362,13 +364,17 @@ def setup(role,language,username,layout):
     manifest={'schema_version':1,'selection':s,'units':{name:hashlib.sha256(raw).hexdigest() for name,raw in contents.items()}}
     write_new(cfgdir/'installation.json',layout.encoded(manifest))
     write_new(cfgdir/'autostart',b'1\n',0o644)  # point 3: GUI opens at login, as on the running Base/Field
+    if legacy:
+        import shlex
+        return {'role':role,'language':s['language'],'state':'INSTALLED_NOT_STARTED','reason':'LEGACY_RUNNING_RUN_LEGACY_OFF_FIRST',
+                'legacy_running':legacy,'next':f"sudo /usr/bin/python3 -I {layout.CODE}/admin.py legacy {role} off {shlex.quote(account.pw_dir)}"}
     return activate(role,layout)
 
 def main():
     if os.geteuid()!=0:raise RuntimeError('ADMINISTRATOR_REQUIRED')
     code=protected(pathlib.Path(__file__).absolute()).parent
     if code!=pathlib.Path('/usr/lib/gutochat'):raise RuntimeError('PACKAGE_ENTRY_REQUIRED')
-    for filename in ('layout.py','dependency_probe.py','module_lifecycle.py','adapter_manifest.py','links.py','links_admin.py','map_pub.py','map_pub_admin.py','backup.py','aprs_is.py','aprs_is_admin.py','sdr_usb.py'):protected(code/filename)
+    for filename in ('adopt.py','layout.py','dependency_probe.py','module_lifecycle.py','adapter_manifest.py','links.py','links_admin.py','map_pub.py','map_pub_admin.py','backup.py','aprs_is.py','aprs_is_admin.py','sdr_usb.py'):protected(code/filename)
     sys.path.insert(0,str(code))
     import layout
     parser=argparse.ArgumentParser()
@@ -393,13 +399,18 @@ def main():
     p=sub.add_parser('sdr');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('on','off'))
     p=sub.add_parser('igate');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('on','off','forget'));p.add_argument('--new-passcode',action='store_true')
     p=sub.add_parser('backup');p.add_argument('role',choices=('base','field'));p.add_argument('folder');p.add_argument('--full',action='store_true')
+    p=sub.add_parser('legacy');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('status','off','on'));p.add_argument('home')
+    p=sub.add_parser('adopt');p.add_argument('role',choices=('base','field'));p.add_argument('home');p.add_argument('--dry-run',action='store_true')
     p=sub.add_parser('map-pub');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('on','off','forget'))
     for name in ('route','broker','port','root_topic'):p.add_argument(name,nargs='?')
     p.add_argument('--new-login',action='store_true')
     args=parser.parse_args()
     with job_lock():
         if args.action=='setup':result=setup(args.role,args.language,args.username,layout)
-        elif args.action=='resume':result=activate(args.role,layout)
+        elif args.action=='resume':
+            import adopt
+            if adopt.legacy_running(systemctl):raise RuntimeError('LEGACY_RUNNING_RUN_LEGACY_OFF_FIRST')  # FIX251
+            result=activate(args.role,layout)
         elif args.action=='private-radio':
             settings=None
             if args.state=='on':
@@ -437,6 +448,14 @@ def main():
             import backup
             handed=backup.root_files(layout.CONFIG/args.role,protected) if args.full else None
             result=backup.run_as_user(installed_selection(args.role,layout),args.role,args.folder,args.full,handed=handed)
+        elif args.action=='legacy':
+            import adopt
+            s=installed_selection(args.role,layout)
+            if args.state=='status':result=adopt.legacy_status(args.role,args.home,layout,s=s,systemctl=systemctl)
+            else:result=adopt.legacy_switch(args.role,args.state,args.home,layout,s=s,systemctl=systemctl,protected=protected,write_new=write_new)
+        elif args.action=='adopt':
+            import adopt
+            result=adopt.run(args.role,args.home,layout,s=installed_selection(args.role,layout),dry_run=args.dry_run,systemctl=systemctl,protected=protected)
         elif args.action=='map-pub':
             from map_pub_admin import configure_map_pub
             import getpass

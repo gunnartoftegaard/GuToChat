@@ -120,7 +120,7 @@ def format_preflight_report(report: PreflightReport) -> str:
     legacy_note = "ja" if report.legacy_role else "nei"
     station_id = "finnes" if report.station_id_present else "mangler, vil foreslås"
     lines = [
-        f"{report.product_name} 2.5.0 dry-run",
+        f"{report.product_name} 2.5.1 dry-run",
         f"Tidligere navn: {report.former_product_name}",
         "",
         "Installasjon:",

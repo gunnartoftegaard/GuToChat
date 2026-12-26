@@ -61,7 +61,7 @@ from sqlite_resilience import sqlite_locked_retry
 
 LOG = logging.getLogger("meshbridge")
 BROADCAST_NUM = 0xFFFFFFFF
-APP_VERSION = "2.5.0"
+APP_VERSION = "2.5.1"
 
 
 ObservedSerialInterface = observed_interface_class(meshtastic.serial_interface.SerialInterface)
@@ -1746,7 +1746,7 @@ class MeshBridge:
         try:
             if self.interface is not None:
                 nodes: list[dict[str, Any]] = []
-                for candidate_num, candidate in self.interface.nodesByNum.items():
+                for candidate_num, candidate in list(self.interface.nodesByNum.items()):
                     if not isinstance(candidate, dict):
                         continue
                     user = candidate.get("user", {})
@@ -1776,7 +1776,7 @@ class MeshBridge:
         if self.interface is None:
             return result
         try:
-            for node_num, node in self.interface.nodesByNum.items():
+            for node_num, node in list(self.interface.nodesByNum.items()):
                 user = node.get("user", {}) if isinstance(node, dict) else {}
                 result.append(
                     {

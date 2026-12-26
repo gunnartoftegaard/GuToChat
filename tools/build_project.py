@@ -24,7 +24,7 @@ def main():
  target.mkdir(exist_ok=False)
  if os.name=='nt':root=pathlib.Path('\\\\?\\'+str(root))
  reports=[]
- for name,filename in [('src','gutochat_2.5.0_all.deb')]:
+ for name,filename in [('src','gutochat_2.5.1_all.deb')]:
   base=root/name;records=json.loads((base/'FILES.json').read_text(encoding='utf-8'));parts={'payload':{},'debian':{}}
   for record in records:
    path=pathlib.PurePosixPath(record['path']);assert not path.is_absolute() and '..' not in path.parts and path.parts[0] in parts

@@ -155,7 +155,7 @@ from protocol import (
     control_transport_policy,
 )
 
-APP_VERSION = "2.5.0"
+APP_VERSION = "2.5.1"
 APP_DISPLAY_VERSION = "2.5"
 OFFLINE_MAP_RESIZE_DEBOUNCE_MS = 120
 MAP_PUBLICATION_NETWORK_KEY = "mesh868"   # earlier builds; GuToChat 2.5.0 reads the route from the binding

@@ -3,8 +3,9 @@
 GuToChat provides Base and Field roles. The core requires no mandatory radio;
 a radio messaging route requires a selected, configured adapter.
 
-This is GuToChat 2.5.0, the first regular release after the preview series
-(the last was preview20). The package is now named `gutochat` (previously
+This is GuToChat 2.5.1, a corrective release after 2.5.0. It can move data
+from the older installation in the home folder; see [the move](docs/en/OPERATION_AND_UPGRADES.md#moving-from-the-older-installation).
+2.5.0 was the first regular release after the preview series (the last was preview20). The package is now named `gutochat` (previously
 `gutochat-preview`), and settings and data live in `/etc/gutochat` and
 `/var/lib/gutochat`. An installation made by the preview package is moved
 automatically during the upgrade; see

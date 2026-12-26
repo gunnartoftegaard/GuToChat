@@ -3,8 +3,9 @@
 GuToChat har rollene Base og Field. Grunnprogrammet krever ingen radio; en
 radiomeldingsvei krever en valgt og konfigurert adapter.
 
-Dette er GuToChat 2.5.0, den første ordinære utgaven etter preview-rekken
-(siste var preview20). Pakken heter nå `gutochat` (før `gutochat-preview`),
+Dette er GuToChat 2.5.1, en rettelsesutgave etter 2.5.0. Den kan flytte data
+fra den eldre driften i hjemmemappa; se [flyttingen](docs/no/DRIFT_OG_OPPGRADERING.md#flytte-fra-den-eldre-driften).
+2.5.0 var den første ordinære utgaven etter preview-rekken (siste var preview20). Pakken heter nå `gutochat` (før `gutochat-preview`),
 og innstillinger og data ligger i `/etc/gutochat` og `/var/lib/gutochat`.
 En installasjon fra preview-pakken flyttes automatisk ved oppgradering; se
 [Drift og oppgradering](docs/no/DRIFT_OG_OPPGRADERING.md).
