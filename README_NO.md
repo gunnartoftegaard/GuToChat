@@ -1,5 +1,12 @@
 # GuToChat – norsk
 
+GuToChat sender meldinger og posisjoner over egen radio, uten mobilnett og internett.
+En fast stasjon (Base) samler Meshtastic-nett og APRS i én database og på ett
+offline-kart, og en feltstasjon (Field) når Base over en privat LoRa-forbindelse.
+Field ser status for Base, men styrer den ikke. Les mer på [gutochat.no](https://www.gutochat.no/no/).
+
+![Slik passer GuToChat inn: nettene du har fra før, Base i midten og Field over privat LoRa](docs/img/gutochat-oversikt-nett-no.webp)
+
 GuToChat har rollene Base og Field. Grunnprogrammet krever ingen radio; en
 radiomeldingsvei krever en valgt og konfigurert adapter.
 

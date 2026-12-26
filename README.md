@@ -1,5 +1,13 @@
 # GuToChat
 
+GuToChat sends messages and positions over your own radio, without a mobile
+network or the internet. A fixed station (Base) brings Meshtastic networks and APRS
+together in one database and on one offline map, and a field unit (Field) reaches
+Base over a private LoRa link. Field sees the status of Base but does not control it.
+Read more at [gutochat.no](https://www.gutochat.no/en/).
+
+![How GuToChat fits in: the networks you already have, Base in the middle and Field over private LoRa](docs/img/gutochat-overview-networks-en.webp)
+
 GuToChat provides Base and Field roles. The core requires no mandatory radio;
 a radio messaging route requires a selected, configured adapter.
 
