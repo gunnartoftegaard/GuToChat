@@ -134,9 +134,53 @@ class SetupPanel(ttk.Frame):
         for entry in self.fields.values(): entry.delete(0, 'end')
         self.refresh_table()
 
+class ScrollHost(ttk.Frame):
+    """2.5.2: the setup tab scrolls when the window is lower than its content, so every button can be reached."""
+    def __init__(self, parent):
+        super().__init__(parent)
+        background = ttk.Style(self).lookup('TFrame', 'background') or None
+        self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0, background=background)
+        self.bar = ttk.Scrollbar(self, orient='vertical', command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=self.bar.set)
+        self.bar.pack(side='right', fill='y')
+        self.canvas.pack(side='left', fill='both', expand=True)
+        self.content = None
+        self.window = None
+        self.canvas.bind('<Configure>', self.fit)
+        for sequence in ('<MouseWheel>', '<Button-4>', '<Button-5>'):
+            self.bind_all(sequence, self.wheel, add='+')
+
+    def hold(self, content):
+        self.content = content
+        self.window = self.canvas.create_window(0, 0, window=content, anchor='nw')
+        content.bind('<Configure>', self.region, add='+')
+
+    def region(self, event=None):
+        self.canvas.configure(scrollregion=self.canvas.bbox('all') or (0, 0, 0, 0))
+
+    def fit(self, event):
+        if self.window is not None:
+            self.canvas.itemconfigure(self.window, width=event.width)
+        self.region()
+
+    def scrollable(self):
+        return self.content is not None and self.content.winfo_reqheight() > self.canvas.winfo_height()
+
+    def wheel(self, event):
+        widget = event.widget
+        if not isinstance(widget, tk.Misc) or not str(widget).startswith(str(self)) or not self.scrollable():
+            return None
+        if widget is not self.canvas and widget.winfo_class() in ('Treeview', 'Text', 'Listbox', 'TCombobox', 'Spinbox', 'TSpinbox'):
+            return None  # lists and text fields scroll themselves
+        up = getattr(event, 'num', 0) == 4 or getattr(event, 'delta', 0) > 0
+        self.canvas.yview_scroll(-1 if up else 1, 'units')
+        return 'break'
+
 def add_setup_tab(app):
-    app.setup_panel = SetupPanel(app.notebook, app.config, app.ui_language)
-    app.notebook.insert(app.help_tab, app.setup_panel, text=app.setup_panel.words[0])
+    app.setup_scroll = ScrollHost(app.notebook)
+    app.setup_panel = SetupPanel(app.setup_scroll.canvas, app.config, app.ui_language)
+    app.setup_scroll.hold(app.setup_panel)
+    app.notebook.insert(app.help_tab, app.setup_scroll, text=app.setup_panel.words[0])
     from setup_ui_control import attach
     backend=app.setup_coordinator
     registered=getattr(backend,'registered_adapters',[]) if backend is not None else []

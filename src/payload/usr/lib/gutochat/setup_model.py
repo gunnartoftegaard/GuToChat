@@ -15,7 +15,7 @@ TEXT={
   missing='Det finnes ikke et fullstendig registrert oppsett for denne rollen. Installer nytt, eller få et ufullstendig oppsett undersøkt.',
   locked='En annen oppsettsjobb kjører. Vent til den er ferdig og prøv igjen.',
   changed='Oppsettet har endringer som må undersøkes før tjenestene kan startes eller stoppes.',
-  os='GuToChat 2.5.1 kan installeres på Ubuntu 24.04 og Raspberry Pi med 64-bits Debian 13. Andre systemer er ikke godkjent.',
+  os='GuToChat 2.5.2 kan installeres på Ubuntu 24.04 og Raspberry Pi med 64-bits Debian 13. Andre systemer er ikke godkjent.',
   dependencies='Nødvendige programpakker mangler. Installer GuToChat-pakken via systemets pakkebehandler.',
   start='Oppstarten ble ikke bekreftet. Bruk Gjenoppta etter at årsaken er undersøkt.'),
  'en':dict(title='GuToChat – core setup',language='Language',role='Choose a role',
@@ -31,7 +31,7 @@ TEXT={
   missing='No complete registered setup exists for this role. Install a new setup, or have an incomplete setup reviewed.',
   locked='Another setup job is running. Wait for it to finish and try again.',
   changed='The setup has changes that need review before services can be started or stopped.',
-  os='GuToChat 2.5.1 can be installed on Ubuntu 24.04 and Raspberry Pi with 64-bit Debian 13. Other systems are not approved.',
+  os='GuToChat 2.5.2 can be installed on Ubuntu 24.04 and Raspberry Pi with 64-bit Debian 13. Other systems are not approved.',
   dependencies='Required packages are missing. Install the GuToChat package using the system package manager.',
   start='Startup was not confirmed. Use Resume after the cause has been investigated.')}
 

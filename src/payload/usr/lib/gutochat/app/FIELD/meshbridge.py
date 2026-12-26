@@ -57,11 +57,15 @@ from protocol import (
 )
 
 
-from sqlite_resilience import sqlite_locked_retry
+from sqlite_resilience import is_sqlite_lock_error, sqlite_locked_retry
+
+# A locked database in the pending/queue loop is retried after one second. Short locks while other services
+# start are expected; only this many locked turns in a row are logged as an error with traceback.
+PENDING_LOCK_WARN_LIMIT = 6
 
 LOG = logging.getLogger("meshbridge")
 BROADCAST_NUM = 0xFFFFFFFF
-APP_VERSION = "2.5.1"
+APP_VERSION = "2.5.2"
 
 
 ObservedSerialInterface = observed_interface_class(meshtastic.serial_interface.SerialInterface)
@@ -2273,10 +2277,21 @@ class MeshBridge:
                     )
 
                 self._process_gateway_outbox()
-            except Exception:
-                LOG.exception(
-                    "Feil i Meshtastic pending/kø-loop; prøver igjen om ett sekund"
-                )
+            except Exception as exc:
+                streak = (getattr(self, "_pending_lock_streak", 0) + 1) if is_sqlite_lock_error(exc) else 0
+                self._pending_lock_streak = streak
+                if 0 < streak < PENDING_LOCK_WARN_LIMIT:
+                    LOG.warning(
+                        "Databasen er låst av en annen tjeneste (%s. gang på rad); "
+                        "pending/kø-loop prøver igjen om ett sekund",
+                        streak,
+                    )
+                else:
+                    LOG.exception(
+                        "Feil i Meshtastic pending/kø-loop; prøver igjen om ett sekund"
+                    )
+            else:
+                self._pending_lock_streak = 0
 
     def _handle_gateway_control(self, row: dict[str, Any]) -> bool:
         source = int(row.get("source", 0))

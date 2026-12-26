@@ -1,6 +1,6 @@
-# Installing GuToChat 2.5.1
+# Installing GuToChat 2.5.2
 
-Applies to GuToChat 2.5.1 with driver 4. If the preview package (`gutochat-preview`) is installed, follow the [upgrade](OPERATION_AND_UPGRADES.md) instead. If the machine runs the older installation from the home folder (`~/lorachat-v2`), follow the [move from the older installation](OPERATION_AND_UPGRADES.md#moving-from-the-older-installation).
+Applies to GuToChat 2.5.2 with driver 4. If the preview package (`gutochat-preview`) is installed, follow the [upgrade](OPERATION_AND_UPGRADES.md) instead. If the machine runs the older installation from the home folder (`~/lorachat-v2`), follow the [move from the older installation](OPERATION_AND_UPGRADES.md#moving-from-the-older-installation).
 
 A clean installation was tested on a Raspberry Pi 5 (4 GB) and a Raspberry Pi 3 Model B+, with a user other than the developer and the setup created with `admin.py setup` in Terminal.
 
@@ -15,7 +15,7 @@ No Waveshare, Meshtastic or RTL-SDR device is required to install and open the c
 Use packages and verified checksums from the same release. Open Terminal in the directory containing the verified package:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat_2.5.1_all.deb
+sudo apt-get --no-remove install ./gutochat_2.5.2_all.deb
 ```
 
 Use the filename from the release. Enter your own administrator password locally. The package manager may obtain declared system dependencies from the operating system's repositories. Investigate unexpected removals or major unrelated changes. Do not copy internal test helpers or production databases into a fresh installation.

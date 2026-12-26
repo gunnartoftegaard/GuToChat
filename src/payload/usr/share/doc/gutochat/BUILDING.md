@@ -1,4 +1,4 @@
-# Build GuToChat 2.5.1 from source
+# Build GuToChat 2.5.2 from source
 
 Run from the source root with Python 3 and a new output directory outside the source tree:
 
@@ -8,7 +8,7 @@ python3 tools/build_project.py --output-dir /path/to/new-output-directory
 
 The tool checks `src/FILES.json`, preserves modes and writes explicit directories
 in the Debian archive. It installs nothing and does not compile native driver libraries.
-Expected file: `gutochat_2.5.1_all.deb`.
+Expected file: `gutochat_2.5.2_all.deb`.
 
 SHA-256: see / se SHA256SUMS in the release assets / utgivelsesvedleggene.
 

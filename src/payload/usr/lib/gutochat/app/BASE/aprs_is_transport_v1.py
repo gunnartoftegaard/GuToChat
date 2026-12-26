@@ -31,7 +31,7 @@ TRANSPORT_VERSION = "gutchat.aprs.is.transport.c4.1.v1"
 MAX_WIRE_BYTES = 512
 MAX_SERVER_LINE_BYTES = 4096
 DEFAULT_CLIENT_NAME = "GuToChat"
-DEFAULT_CLIENT_VERSION = "2.5.1"
+DEFAULT_CLIENT_VERSION = "2.5.2"
 
 
 class AprsIsPreclaimError(RuntimeError):

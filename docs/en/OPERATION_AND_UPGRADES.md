@@ -1,6 +1,6 @@
 # Operation, upgrades and removal
 
-Applies to GuToChat 2.5.1. Private test-machine helper scripts are not general installation tools.
+Applies to GuToChat 2.5.2. Private test-machine helper scripts are not general installation tools.
 
 ## Before upgrading
 
@@ -13,7 +13,7 @@ Install only verified packages for the intended release. Check that package inst
 From 2.5.0 the package is named `gutochat`. The new package replaces `gutochat-preview`, so the package manager must be allowed to remove the old package. Run the command without `--no-remove`, from the directory containing the packages:
 
 ```bash
-sudo apt-get install ./gutochat_2.5.1_all.deb
+sudo apt-get install ./gutochat_2.5.2_all.deb
 ```
 
 Add `./gutochat-driver-r4.deb` only when the setup uses the driver and the machine is compatible. Read the summary before accepting: it should remove `gutochat-preview` and nothing else. Cancel and investigate if it proposes other removals.
@@ -32,7 +32,7 @@ Tested on a Raspberry Pi 5 with real data (Base with one Meshtastic radio, and F
 
 ### Going back to the preview package
 
-Only if you must downgrade. First stop the 2.5.1 setups, then move back:
+Only if you must downgrade. First stop the 2.5.2 setups, then move back:
 
 ```bash
 sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py deactivate all
@@ -133,7 +133,7 @@ From 2.5.0 to a newer `gutochat` version, from the directory containing the pack
 sudo apt-get --no-remove install ./gutochat_<version>_all.deb
 ```
 
-For example from 2.5.0 to 2.5.1: `./gutochat_2.5.1_all.deb`. The upgrade stops the setups. Resume them afterwards.
+For example from 2.5.1 to 2.5.2: `./gutochat_2.5.2_all.deb`. The upgrade stops the setups. Resume them afterwards.
 
 ## Resume
 

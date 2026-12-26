@@ -1,6 +1,6 @@
 # Drift, oppgradering og avinstallasjon
 
-Gjelder GuToChat 2.5.1. Ikke bruk prøvemaskinens private hjelpeskript som generelle installasjonsverktøy.
+Gjelder GuToChat 2.5.2. Ikke bruk prøvemaskinens private hjelpeskript som generelle installasjonsverktøy.
 
 ## Før oppgradering
 
@@ -13,7 +13,7 @@ Installer bare de verifiserte pakkene for den aktuelle utgivelsen. Kontroller at
 Fra 2.5.0 heter pakken `gutochat`. Den nye pakken erstatter `gutochat-preview`, så pakkebehandleren må få fjerne den gamle pakken. Kjør derfor kommandoen uten `--no-remove`, fra mappen med pakkene:
 
 ```bash
-sudo apt-get install ./gutochat_2.5.1_all.deb
+sudo apt-get install ./gutochat_2.5.2_all.deb
 ```
 
 Legg til `./gutochat-driver-r4.deb` bare hvis oppsettet bruker driveren og maskinen passer. Les oversikten før du godtar: den skal fjerne `gutochat-preview` og ikke noe annet. Avbryt og undersøk hvis den foreslår flere fjerninger.
@@ -32,7 +32,7 @@ Prøvd på Raspberry Pi 5 med ekte data (Base med én Meshtastic-radio, og Field
 
 ### Gå tilbake til preview-pakken
 
-Bare hvis du må nedgradere. Stopp først 2.5.1-oppsettene, flytt så tilbake:
+Bare hvis du må nedgradere. Stopp først 2.5.2-oppsettene, flytt så tilbake:
 
 ```bash
 sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py deactivate all
@@ -133,7 +133,7 @@ Fra 2.5.0 til en nyere `gutochat`-versjon, fra mappen med pakkene:
 sudo apt-get --no-remove install ./gutochat_<versjon>_all.deb
 ```
 
-For eksempel fra 2.5.0 til 2.5.1: `./gutochat_2.5.1_all.deb`. Oppgraderingen stopper oppsettene. Gjenoppta dem etterpå.
+For eksempel fra 2.5.1 til 2.5.2: `./gutochat_2.5.2_all.deb`. Oppgraderingen stopper oppsettene. Gjenoppta dem etterpå.
 
 ## Gjenoppta
 

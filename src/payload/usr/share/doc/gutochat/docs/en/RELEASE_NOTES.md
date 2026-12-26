@@ -1,4 +1,62 @@
-# GuToChat 2.5.1
+# GuToChat 2.5.2
+
+Application: 2.5.2. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
+
+Corrective release after 2.5.1. Upgrade from 2.5.1 with
+`sudo apt-get --no-remove install ./gutochat_2.5.2_all.deb` and resume each
+role afterwards. Settings and data are kept; see
+[Operation and upgrades](OPERATION_AND_UPGRADES.md#later-upgrades).
+
+- **Locked database in the Meshtastic bridge.** When another service held the
+  database locked for a while (for example right after start), the bridge's
+  queue loop wrote «database is locked» with a traceback in the journal. The
+  loop tried again a second later, so nothing was lost. Now it is one warning
+  without traceback: «Databasen er låst av en annen tjeneste (n. gang på rad)».
+  If the lock lasts six turns in a row, the error is logged with a traceback as
+  before.
+- **«Oppsett og enheter» (Setup and devices) scrolls.** On a low screen or in a
+  small window the tab can now be scrolled with the scroll bar or the mouse
+  wheel, so the buttons at the bottom can always be reached. Lists and text
+  fields in the tab scroll as before.
+- **Version 2.5.2** in the window («Program version 2.5.2»), in the help text, in
+  the setup wizard and in the version given to APRS-IS. The window title is
+  still «GuToChat 2.5».
+
+Everything else is as in 2.5.1 (see below).
+
+## Known limitations
+
+- RTL-SDR Blog V4 and V4 Lite hear nothing with Debian's driver; see «APRS
+  receive» in [the installation guide](INSTALLATION.md). RTL-SDR Blog V3 has
+  been tested.
+- Legacy APRS-iGate queues have a separate unfixed migration defect and are not
+  accepted for upgrades.
+- A Meshtastic radio can occasionally stop answering when it connects («Timed
+  out waiting for connection completion» in the journal). Unplug it and plug it
+  in again.
+- Waveshare 433 MHz, Raspberry Pi 4, 32-bit systems and other operating systems
+  have not been tested.
+- The move from the older installation is done in Terminal. Keys, radios, GPS
+  clock, parity, iGate, APRS-IS and map publication are not taken over by
+  `adopt` and are set up with `admin.py`, as described in the move.
+- The offline map shows one map tile at a time, and no maps come with the
+  package.
+- The package is not signed. Check the files with `SHA256SUMS` from the same
+  release.
+
+## Test basis
+
+- **Synthetic tests:** the whole test suite and `tools/check.py` against the
+  built package; two builds give byte-identical packages. The lock in the queue
+  loop is tested with a fake bridge (short and long locks, other errors). The
+  scrolling is tested in a low window on a hidden display, for Base and Field.
+- **Lock times:** on a copy of a Base database the bridge's own start steps
+  held the write lock for under 1 ms each.
+- Other test basis as for 2.5.1 (see below).
+
+## Earlier releases
+
+### GuToChat 2.5.1
 
 Application: 2.5.1. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
 
@@ -31,7 +89,7 @@ role afterwards. Settings and data are kept; see
 
 Everything else is as in 2.5.0 (see below).
 
-## Known limitations
+#### Known limitations (2.5.1)
 
 - RTL-SDR Blog V4 and V4 Lite hear nothing with Debian's driver; see «APRS
   receive» in [the installation guide](INSTALLATION.md). RTL-SDR Blog V3 has
@@ -51,7 +109,7 @@ Everything else is as in 2.5.0 (see below).
 - The package is not signed. Check the files with `SHA256SUMS` from the same
   release.
 
-## Test basis
+#### Test basis (2.5.1)
 
 - **Synthetic tests:** the whole test suite and `tools/check.py` against the
   built package; two builds give byte-identical packages. The menu entry,
@@ -74,8 +132,6 @@ Everything else is as in 2.5.0 (see below).
 - **Node list:** synthetic test with a node list that grows while it is read.
   On the test cards the error did not appear after a start with the fix.
 - Other test basis as for 2.5.0 (see below).
-
-## Earlier releases
 
 ### GuToChat 2.5.0
 

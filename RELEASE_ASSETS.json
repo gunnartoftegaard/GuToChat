@@ -1,14 +1,14 @@
 {
-  "proposed_tag": "v2.5.1",
+  "proposed_tag": "v2.5.2",
   "prerelease": false,
   "published": false,
-  "application_version": "2.5.1",
+  "application_version": "2.5.2",
   "driver_version": "2.7.9~gutochat20261024.4",
   "assets": [
     {
-      "filename": "gutochat_2.5.1_all.deb",
-      "sha256": "d31e394fc444af36a2f475d62c6986fe37cb74bad1653fb703c8635d13bd7a5e",
-      "bytes": 1084980,
+      "filename": "gutochat_2.5.2_all.deb",
+      "sha256": "bebd62ec92195db2bc5484d1db47b9a14c3c5f6d8f12695b1ecda231fe0478bf",
+      "bytes": 1088000,
       "role": "binary-package"
     },
     {
@@ -18,9 +18,9 @@
       "role": "binary-package"
     },
     {
-      "filename": "GuToChat-source-build-2.5.1.zip",
-      "sha256": "5625403bab0a48efcd4b2cbe965e8b66a26d7470399af96833fdd6a091b0d8f4",
-      "bytes": 20069199,
+      "filename": "GuToChat-source-build-2.5.2.zip",
+      "sha256": "d1869a86779010929f66a477f147aaaa23b07c41a436465ab8984534a532a102",
+      "bytes": 20072228,
       "role": "matching-source-build"
     }
   ],
