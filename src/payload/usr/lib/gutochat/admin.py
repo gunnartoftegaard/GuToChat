@@ -252,6 +252,7 @@ def private_radio(role,on,settings,layout,preflight=radio_preflight,now=None):
     try:new_cfg=layout.configuration(s,cfg.get('api_port'),wanted,kept_station,layout.gateways_from(cfg))
     except ValueError as error:raise RuntimeError(str(error)) from None
     new_cfg['meshtastic_radios']=json.loads(json.dumps(cfg.get('meshtastic_radios')))
+    if 'meshcore_radios' in cfg:new_cfg['meshcore_radios']=json.loads(json.dumps(cfg['meshcore_radios']))  # MESHCORE253 F5
     if (cfgdir/'module_registration.json').exists():
         sys.path.insert(0,str(layout.CODE/'runtime'/role.upper()))
         from module_lifecycle import templates
@@ -296,6 +297,7 @@ def station(role,values,layout,now=None):
     try:new_cfg=layout.configuration(s,cfg.get('api_port'),radio,wanted,layout.gateways_from(cfg))
     except ValueError as error:raise RuntimeError(str(error)) from None
     new_cfg['meshtastic_radios']=json.loads(json.dumps(cfg.get('meshtastic_radios')))
+    if 'meshcore_radios' in cfg:new_cfg['meshcore_radios']=json.loads(json.dumps(cfg['meshcore_radios']))  # MESHCORE253 F5
     if (cfgdir/'module_registration.json').exists():
         sys.path.insert(0,str(layout.CODE/'runtime'/role.upper()))
         from module_lifecycle import templates
@@ -391,7 +393,7 @@ def main():
     p=sub.add_parser('clock-set');p.add_argument('--epoch',type=int,required=True)
     p=sub.add_parser('gps-clock');p.add_argument('role',choices=('base',));p.add_argument('--tracker',action='append',default=[]);p.add_argument('--off',action='store_true')
     p=sub.add_parser('unregister-radio');p.add_argument('role',choices=('base','field'));p.add_argument('route')
-    p=sub.add_parser('register-radio');p.add_argument('role',choices=('base','field'));p.add_argument('usb_id');p.add_argument('route');p.add_argument('label');p.add_argument('band',choices=('433','868'));p.add_argument('port',type=int);p.add_argument('channel',type=int)
+    p=sub.add_parser('register-radio');p.add_argument('--kind',choices=('meshtastic_usb','meshcore_usb'),default='meshtastic_usb');p.add_argument('role',choices=('base','field'));p.add_argument('usb_id');p.add_argument('route');p.add_argument('label');p.add_argument('band',choices=('433','868'));p.add_argument('port',type=int);p.add_argument('channel',type=int)
     p=sub.add_parser('pair');p.add_argument('role',choices=('base','field'));p.add_argument('how',choices=('new','join','import','off'));p.add_argument('source',nargs='?');p.add_argument('control_id',nargs='?');p.add_argument('status_id',nargs='?')
     p=sub.add_parser('gateway');p.add_argument('role',choices=('base','field'));p.add_argument('route');p.add_argument('state',choices=('on','off'));p.add_argument('--label')
     p=sub.add_parser('parity');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('on','off'));p.add_argument('--route')
@@ -482,11 +484,11 @@ def main():
         elif args.action=='register-radio':
             for name in ('module_commission.py','module_install.py','module_change.py','protected_module_store.py','usb_inventory.py','driver_probe.py'):protected(code/name)
             from module_commission import register
-            result=register(args.role,args.usb_id,args.route,args.label,args.band,args.port,args.channel,layout)
+            result=register(args.role,args.usb_id,args.route,args.label,args.band,args.port,args.channel,layout,args.kind)
         else:result={'roles':[deactivate(role,layout) for role in (('base','field') if args.role=='all' else (args.role,))]}
     print(json.dumps(result))
 
 if __name__=='__main__':
     try:main()
     except Exception as error:
-        print(json.dumps({'state':'FAILED','error_type':type(error).__name__,'reason':str(error) if isinstance(error,RuntimeError) else 'OPERATION_FAILED'}));raise SystemExit(1)
+        print(json.dumps({'state':'FAILED','error_type':type(error).__name__,'reason':str(error) if isinstance(error,RuntimeError) or (type(error).__name__=='CommissionError' and 0<len(str(error))<=64 and set(str(error))<=set('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_')) else 'OPERATION_FAILED'}));raise SystemExit(1)

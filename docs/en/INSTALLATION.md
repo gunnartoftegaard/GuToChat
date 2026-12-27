@@ -1,6 +1,6 @@
-# Installing GuToChat 2.5.2
+# Installing GuToChat 2.5.3
 
-Applies to GuToChat 2.5.2 with driver 4. If the preview package (`gutochat-preview`) is installed, follow the [upgrade](OPERATION_AND_UPGRADES.md) instead. If the machine runs the older installation from the home folder (`~/lorachat-v2`), follow the [move from the older installation](OPERATION_AND_UPGRADES.md#moving-from-the-older-installation).
+Applies to GuToChat 2.5.3 with driver 4. If the preview package (`gutochat-preview`) is installed, follow the [upgrade](OPERATION_AND_UPGRADES.md) instead. If the machine runs the older installation from the home folder (`~/lorachat-v2`), follow the [move from the older installation](OPERATION_AND_UPGRADES.md#moving-from-the-older-installation).
 
 A clean installation was tested on a Raspberry Pi 5 (4 GB) and a Raspberry Pi 3 Model B+, with a user other than the developer and the setup created with `admin.py setup` in Terminal.
 
@@ -15,7 +15,7 @@ No Waveshare, Meshtastic or RTL-SDR device is required to install and open the c
 Use packages and verified checksums from the same release. Open Terminal in the directory containing the verified package:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat_2.5.2_all.deb
+sudo apt-get --no-remove install ./gutochat_2.5.3_all.deb
 ```
 
 Use the filename from the release. Enter your own administrator password locally. The package manager may obtain declared system dependencies from the operating system's repositories. Investigate unexpected removals or major unrelated changes. Do not copy internal test helpers or production databases into a fresh installation.
@@ -71,6 +71,22 @@ Use the stable USB identity in the radio wizard (“GuToChat Radio modules”) a
 To remove a radio: deselect it in “Setup and devices” and apply, open the wizard, select the radio in the list and press “Remove selected radio”. Only the radio's own files are removed, and the radio itself is not changed. In a terminal: `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py unregister-radio base <route ID>`.
 
 Unattended X433 reconnection after reboot is unresolved. See [release notes](RELEASE_NOTES.md). A Field-local radio and map publication do not have equivalent installer acceptance for this release. APRS receive is described [below](#aprs-receive-base-and-aprs-to-field).
+
+## Optional MeshCore radio
+
+MeshCore is a different kind of LoRa radio than Meshtastic. GuToChat uses the «Companion USB» firmware over a USB cable. Flash the radio and set frequency, preset, name and channels with MeshCore's own tools before you register it. GuToChat changes no settings on the radio.
+
+The driver package targets arm64 and Python 3.13. Install it before the radio is registered:
+
+```bash
+sudo apt-get --no-remove install ./gutochat-meshcore-driver_2.3.25~gutochat20261226.1_arm64.deb
+```
+
+Register the radio in the wizard (“GuToChat Radio modules”) in the same way as a Meshtastic radio, but choose the radio type “MeshCore (USB, Companion)”. The channel index is the channel GuToChat sends on when you write to everyone; 0 is the public channel “Public”. In a terminal: `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py register-radio --kind meshcore_usb base <USB ID> <route ID> <name> 868 <API port> <channel>`. Select the radio in “Setup and devices” (the Type column shows MeshCore) and apply.
+
+In the window MeshCore is a network of its own. The contacts the radio knows are shown as recipients. A new contact appears once it has sent an advert. You can send to the channel or directly to a contact. A direct message gets “Bekreftet av mottakernode” (confirmed by the receiving node) when the recipient acknowledges it; channel messages have no acknowledgement. A message can be up to 133 bytes. On the channel, the radio's name and “: ” are subtracted. There must be 5 seconds between messages.
+
+A contact that has a position in its advert is shown on the map. MeshCore positions stay local: they are not published and not sent to Field. MeshCore messages are not forwarded between Base and Field, and MeshCore is not used as a clock source.
 
 ## Private radio link (Waveshare LoRa HAT)
 

@@ -217,16 +217,17 @@ class Activation:
         # Recompute changes instead of trusting any action or path in the proposal.
         checked=create_plan(core,plan.get('desired',{}))
         wanted=checked['desired']
-        if set(wanted)!= {'private_radio_enabled','meshtastic_radios'}:
+        if set(wanted)!= {'private_radio_enabled','meshtastic_radios','meshcore_radios'}:
             raise ActivationError('UNSUPPORTED_SELECTION_FIELD')
         fields={'route_key','label','enabled','api_host','api_port','channel_index'}
-        if any(set(item)!=fields for item in wanted['meshtastic_radios']):raise ActivationError('UNSUPPORTED_DEVICE_FIELD')
+        if any(set(item)!=fields for item in wanted['meshtastic_radios']+wanted['meshcore_radios']):raise ActivationError('UNSUPPORTED_DEVICE_FIELD')
         if not checked['changes']:
             self.profile_resolver(core,self.path(self.core_file))
             return {'state':'NO_CHANGE','hashes':{n:digest(b) for n,b in data.items()}}
-        selected={item['route_key']:item for item in wanted['meshtastic_radios']}
+        selected={item['route_key']:item for item in wanted['meshtastic_radios']+wanted['meshcore_radios']}
         if set(selected)-self.bindings.keys():raise ActivationError('ADAPTER_INSTALLATION_REQUIRED')
-        if set(d['route_key'] for d in selection_from_config(core)['meshtastic_radios'])-self.bindings.keys():
+        baseline=selection_from_config(core)
+        if set(d['route_key'] for d in baseline['meshtastic_radios']+baseline['meshcore_radios'])-self.bindings.keys():
             raise ActivationError('EXISTING_ADAPTER_NOT_REGISTERED')
         if not wanted['private_radio_enabled'] and any(d.get('enabled',True) for d in core.get('meshtastic_gateways',[])):
             raise ActivationError('PRIVATE_GATEWAY_DEPENDENCY')
@@ -234,16 +235,22 @@ class Activation:
             raise ActivationError('PRIVATE_GATEWAY_DEPENDENCY')
         candidate=copy.deepcopy(configs)
         proposed=candidate[self.core_file]
-        old={item.get('route_key') or item.get('key'):item for item in core.get('meshtastic_radios',[])}
         proposed['private_radio_enabled']=wanted['private_radio_enabled']
-        proposed['meshtastic_radios']=[]
         used_usb=set();usb={};identities=set()
-        for item in wanted['meshtastic_radios']:
+        # MESHCORE253: each list only takes adapters of its own type (section, file prefix and capability).
+        kinds=(('meshtastic_radios','meshtastic','mesh-','meshtastic_local_'),('meshcore_radios','meshcore','mc-','meshcore_local_'))
+        for list_name,section,prefix,capability in kinds:
+          old={item.get('route_key') or item.get('key'):item for item in core.get(list_name,[])}
+          # Meshtastic as before; a core without MeshCore keeps its bytes (no empty meshcore_radios is added).
+          if list_name=='meshtastic_radios' or wanted[list_name] or list_name in proposed:proposed[list_name]=[]
+          for item in wanted[list_name]:
             key=item['route_key'];binding=self.bindings[key]
+            if binding['config_file']!=prefix+key+'.json' or not str(binding.get('capability','')).startswith(capability):
+                raise ActivationError('ADAPTER_TYPE_MISMATCH')
             descriptor=copy.deepcopy(old.get(key,{}));descriptor.update(item)
             descriptor['capability']=binding['capability']
-            proposed['meshtastic_radios'].append(descriptor)
-            bridge=candidate[binding['config_file']].get('meshtastic')
+            proposed[list_name].append(descriptor)
+            bridge=candidate[binding['config_file']].get(section)
             if not isinstance(bridge,dict) or bridge.get('route_key')!=key:
                 raise ActivationError('ADAPTER_CONFIG_IDENTITY_MISMATCH')
             if bridge.get('serial_port')!=binding['serial_port']:
@@ -263,8 +270,11 @@ class Activation:
         if wanted['private_radio_enabled']:
             if self.private_radio_check is None:raise ActivationError('PRIVATE_ADAPTER_COMMISSIONING_REQUIRED')
             private_identity=self.private_radio_check(runtime)
-        for item in proposed['meshtastic_radios']:
+        for item in proposed.get('meshtastic_radios',[]):
             if item['enabled'] and not network_capability_allowed(runtime,'mesh_local',item)[0]:
+                raise ActivationError('PROFILE_CAPABILITY_REQUIRED')
+        for item in proposed.get('meshcore_radios',[]):
+            if item['enabled'] and not network_capability_allowed(runtime,'meshcore_local',item)[0]:
                 raise ActivationError('PROFILE_CAPABILITY_REQUIRED')
         profiles={name:self.profile_resolver(cfg,self.path(name)).get('_hardware_profile_runtime') for name,cfg in candidate.items()}
         # Unchanged files retain their original bytes, formatting and permissions.

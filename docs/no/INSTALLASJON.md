@@ -1,6 +1,6 @@
-# Installere GuToChat 2.5.2
+# Installere GuToChat 2.5.3
 
-Gjelder GuToChat 2.5.2 med driver 4. Har du preview-pakken (`gutochat-preview`) installert, følg [oppgraderingen](DRIFT_OG_OPPGRADERING.md) i stedet. Kjører maskinen den eldre driften fra hjemmemappen (`~/lorachat-v2`), følg [flyttingen fra den eldre driften](DRIFT_OG_OPPGRADERING.md#flytte-fra-den-eldre-driften).
+Gjelder GuToChat 2.5.3 med driver 4. Har du preview-pakken (`gutochat-preview`) installert, følg [oppgraderingen](DRIFT_OG_OPPGRADERING.md) i stedet. Kjører maskinen den eldre driften fra hjemmemappen (`~/lorachat-v2`), følg [flyttingen fra den eldre driften](DRIFT_OG_OPPGRADERING.md#flytte-fra-den-eldre-driften).
 
 Installasjonen er prøvd fra ny på Raspberry Pi 5 (4 GB) og Raspberry Pi 3 Model B+, med en annen bruker enn utvikleren og oppsettet laget med `admin.py setup` i Terminal.
 
@@ -15,7 +15,7 @@ Du trenger ingen Waveshare-, Meshtastic- eller RTL-SDR-enhet for å installere o
 Bruk bare pakker med kontrollsummer fra den samme utgivelsen. Åpne Terminal i mappen der den kontrollerte pakken ligger, og kjør:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat_2.5.2_all.deb
+sudo apt-get --no-remove install ./gutochat_2.5.3_all.deb
 ```
 
 Bruk filnavnet fra utgivelsen. Skriv ditt eget administratorpassord lokalt. Pakkebehandleren kan hente oppførte systemavhengigheter fra operativsystemets pakkekilder. Avbryt og undersøk hvis den foreslår uventet fjerning eller andre store endringer. Ikke kopier interne testhjelpere eller driftsdatabaser til en ny installasjon.
@@ -71,6 +71,22 @@ Bruk radioens stabile USB-identitet i radioveiviseren («GuToChat Radiomoduler»
 For å fjerne en radio: velg den bort i «Oppsett og enheter» og bruk oppsettet, åpne veiviseren, velg radioen i listen og trykk «Fjern valgt radio». Bare radioens egne filer fjernes, og radioen selv endres ikke. I Terminal: `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py unregister-radio base <rute-ID>`.
 
 Automatisk X433-tilkobling etter omstart er fortsatt uavklart. Se [kjente begrensninger](VERSJONSNOTATER.md). Field-lokal radio og kartpublisering har ikke fått samme installasjonsaksept i denne utgaven. APRS-mottak er beskrevet [nedenfor](#aprs-mottak-base-og-aprs-til-field).
+
+## Valgfri MeshCore-radio
+
+MeshCore er en annen type LoRa-radio enn Meshtastic. GuToChat bruker fastvaren «Companion USB» over USB-kabel. Flash radioen og still inn frekvens, forhåndsinnstilling, navn og kanaler med MeshCores egne verktøy før du registrerer den. GuToChat endrer ingen innstillinger på radioen.
+
+Driverpakken er for arm64 og Python 3.13. Installer den før radioen registreres:
+
+```bash
+sudo apt-get --no-remove install ./gutochat-meshcore-driver_2.3.25~gutochat20261226.1_arm64.deb
+```
+
+Registrer radioen i veiviseren («GuToChat Radiomoduler») på samme måte som en Meshtastic-radio, men velg radiotypen «MeshCore (USB, Companion)». Kanalindeksen er kanalen GuToChat sender på når du skriver til alle; 0 er den offentlige kanalen «Public». I Terminal: `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py register-radio --kind meshcore_usb base <USB-ID> <rute-ID> <navn> 868 <API-port> <kanal>`. Velg radioen i «Oppsett og enheter» (kolonnen Type viser MeshCore) og bruk oppsettet.
+
+I vinduet er MeshCore et eget nett. Kontaktene radioen kjenner, vises som mottakere. En ny kontakt kommer med når den har sendt en kunngjøring (advert). Du kan sende til kanalen eller direkte til en kontakt. En direktemelding får «Bekreftet av mottakernode» når mottakeren kvitterer; kanalmeldinger har ingen kvittering. En melding kan være opptil 133 byte. På kanalen trekkes radioens navn og «: » fra. Det må gå 5 sekunder mellom meldinger.
+
+En kontakt som har posisjon i kunngjøringen sin, vises på kartet. MeshCore-posisjoner holdes lokalt: de publiseres ikke og sendes ikke til Field. MeshCore-meldinger videresendes ikke mellom Base og Field, og MeshCore brukes ikke som klokkekilde.
 
 ## Privat radiosamband (Waveshare LoRa-HAT)
 

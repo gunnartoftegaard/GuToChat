@@ -113,7 +113,7 @@ def check_installation(panel):
         panel.status.configure(text=panel.control_words['private']);return
     values={key:entry.get().strip() for key,entry in panel.fields.items()}
     if any(values.values()):
-        matching=next((d for d in panel.selection['meshtastic_radios'] if d['route_key']==values['route_key']),None)
+        matching=next((d for d in panel.selection['meshtastic_radios']+panel.selection.get('meshcore_radios',[]) if d['route_key']==values['route_key']),None)
         if matching is None or any(str(matching[key])!=value for key,value in values.items()) or matching['enabled']!=panel.enabled.get():
             panel.status.configure(text=panel.control_words['pending']);return
     plan=panel.check()

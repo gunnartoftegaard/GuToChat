@@ -11,7 +11,7 @@ if os.name!='posix' or os.geteuid()==0:raise SystemExit('USE_ORDINARY_DESKTOP_AC
 CODE=pathlib.Path('/usr/lib/gutochat');sys.path.insert(0,str(CODE))
 CONFIG=pathlib.Path('/etc/gutochat')
 FIRST_PORT=23001
-KINDS={'meshtastic_usb':{'nb':'Meshtastic (USB)','en':'Meshtastic (USB)'}}
+KINDS={'meshtastic_usb':{'nb':'Meshtastic (USB)','en':'Meshtastic (USB)'},'meshcore_usb':{'nb':'MeshCore (USB, Companion)','en':'MeshCore (USB, Companion)'}}  # MESHCORE253 F6
 from usb_inventory import inventory
 from adapter_manifest import validate_device
 
@@ -24,22 +24,23 @@ def registered(role,root=CONFIG):
     """Radios registered for the role, from the adapter files (0640, the user's group). Unreadable files are skipped."""
     found=[]
     folder=pathlib.Path(root)/role
-    try:files=sorted(folder.glob('mesh-*.json'))
+    # MESHCORE253: MeshCore radios (mc-*.json) take routes and API ports too, so they are listed as well.
+    try:files=[(path,'mesh-','meshtastic') for path in sorted(folder.glob('mesh-*.json'))]+[(path,'mc-','meshcore') for path in sorted(folder.glob('mc-*.json'))]
     except OSError:return found
-    for path in files:
-        try:mesh=json.loads(path.read_text()).get('meshtastic') or {}
+    for path,prefix,part in files:
+        try:mesh=json.loads(path.read_text()).get(part) or {}
         except (OSError,ValueError):continue
         route=mesh.get('route_key')
-        if not isinstance(route,str) or path.name!='mesh-'+route+'.json':continue
+        if not isinstance(route,str) or path.name!=prefix+route+'.json':continue
         found.append({'route':route,'label':str(mesh.get('network_name','')),'port':mesh.get('api_port'),
                       'serial_port':str(mesh.get('serial_port','')),'capability':str(mesh.get('capability',''))})
     return found
 
 
-def suggest(radios,band):
+def suggest(radios,band,kind='meshtastic_usb'):
     """A free route ID (mesh<band>, mesh<band>b, ...) and the next free API port."""
     routes={r['route'] for r in radios}
-    base='mesh'+(band if band in ('433','868') else '')
+    base=('mc' if kind=='meshcore_usb' else 'mesh')+(band if band in ('433','868') else '')  # MESHCORE253 F6 b4: mc<band> for MeshCore
     route=base
     for letter in 'bcdefghijklmnop':
         if route not in routes:break
@@ -78,6 +79,7 @@ if __name__=='__main__':
                 if name=='usb':self.usb_box=control
             self.values['role'].trace_add('write',lambda *a:self.scan())
             self.values['band'].trace_add('write',lambda *a:self.fill())
+            self.values['kind'].trace_add('write',lambda *a:self.fill())  # MESHCORE253 F6 b4
             buttons=ttk.Frame(frame);buttons.grid(row=9,column=0,columnspan=2,pady=12)
             for label,action in [('scan',self.scan),('apply',self.apply),('close',self.close)]:
                 button=ttk.Button(buttons,text=self.words[label],command=action);button.pack(side='left',padx=4);self.controls.append(button)
@@ -92,10 +94,12 @@ if __name__=='__main__':
         def close(self):
             if not self.active:self.destroy()
         def fill(self):
-            route,port=suggest(self.radios,self.values['band'].get())
+            kind={KINDS[k][self.lang]:k for k in KINDS}.get(self.values['kind'].get(),'meshtastic_usb')
+            route,port=suggest(self.radios,self.values['band'].get(),kind)
             self.values['route'].set(route);self.values['port'].set(port)
-            if not self.values['label'].get().strip() or self.values['label'].get().startswith('Meshtastic '):
-                self.values['label'].set(('Meshtastic '+self.values['band'].get()).strip())
+            name='MeshCore' if kind=='meshcore_usb' else 'Meshtastic'
+            if not self.values['label'].get().strip() or self.values['label'].get().split(' ')[0] in ('Meshtastic','MeshCore'):
+                self.values['label'].set((name+' '+self.values['band'].get()).strip())
         def scan(self):
             self.radios=registered(self.values['role'].get())
             self.table.delete(*self.table.get_children())
@@ -132,10 +136,11 @@ if __name__=='__main__':
             if self.active:return
             try:
                 v={k:x.get().strip() for k,x in self.values.items()};usb=self.usb[v['usb']]
-                validate_device({'kind':'meshtastic_usb','route_key':v['route'],'label':v['label'],'band':v['band'],'usb_id':usb,'api_port':int(v['port']),'channel_index':int(v['channel'])})
+                kind={KINDS[k][self.lang]:k for k in KINDS}[v['kind']]
+                validate_device({'kind':kind,'route_key':v['route'],'label':v['label'],'band':v['band'],'usb_id':usb,'api_port':int(v['port']),'channel_index':int(v['channel'])})
             except (ValueError,KeyError):messagebox.showerror(self.words['title'],self.words['failed'].format(reason='INVALID_SELECTION'),parent=self);return
             if not messagebox.askokcancel(self.words['title'],self.words['confirm'].format(role=v['role'].capitalize()),parent=self):return
-            argv=['/usr/bin/pkexec','/usr/bin/python3','-I',str(CODE/'admin.py'),'register-radio',v['role'],usb,v['route'],v['label'],v['band'],v['port'],v['channel']]
+            argv=['/usr/bin/pkexec','/usr/bin/python3','-I',str(CODE/'admin.py'),'register-radio','--kind',kind,v['role'],usb,v['route'],v['label'],v['band'],v['port'],v['channel']]
             self.run(argv,('COMPLETE_DISABLED','REGISTERED'),self.words['done'],self.words['failed'])
         def remove(self):
             if self.active:return

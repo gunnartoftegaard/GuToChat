@@ -91,7 +91,7 @@ def plan_remove(store, layout, route, ready):
     require(modules is not None, 'NO_RADIO_REGISTERED')
     current = _check_current(layout, core, manifest, registry, modules, ready)
     require(route in current['registry']['bindings'], 'ADAPTER_NOT_REGISTERED')
-    require(route not in [r.get('route_key') for r in core.get('meshtastic_radios', [])], 'RADIO_STILL_SELECTED')
+    require(route not in [r.get('route_key') for r in core.get('meshtastic_radios', []) + core.get('meshcore_radios', [])], 'RADIO_STILL_SELECTED')
     binding = current['registry']['bindings'][route]
     gone = [d for d in modules['devices'] if d['route_key'] == route]
     devices = [d for d in modules['devices'] if d['route_key'] != route]

@@ -1,7 +1,7 @@
 # GuToChat – norsk
 
 GuToChat sender meldinger og posisjoner over egen radio, uten mobilnett og internett.
-En fast stasjon (Base) samler Meshtastic-nett og APRS i én database og på ett
+En fast stasjon (Base) samler Meshtastic- og MeshCore-nett og APRS i én database og på ett
 offline-kart, og en feltstasjon (Field) når Base over en privat LoRa-forbindelse.
 Field ser status for Base, men styrer den ikke. Les mer på [gutochat.no](https://www.gutochat.no/no/).
 
@@ -10,7 +10,8 @@ Field ser status for Base, men styrer den ikke. Les mer på [gutochat.no](https:
 GuToChat har rollene Base og Field. Grunnprogrammet krever ingen radio; en
 radiomeldingsvei krever en valgt og konfigurert adapter.
 
-Dette er GuToChat 2.5.2, en rettelsesutgave etter 2.5.1. Den kan flytte data
+Dette er GuToChat 2.5.3. Den legger til MeshCore som ny radiotype ved siden av
+Meshtastic, og fra denne utgaven er lisensen GPLv3. Den kan flytte data
 fra den eldre driften i hjemmemappa; se [flyttingen](docs/no/DRIFT_OG_OPPGRADERING.md#flytte-fra-den-eldre-driften).
 2.5.0 var den første ordinære utgaven etter preview-rekken (siste var preview20). Pakken heter nå `gutochat` (før `gutochat-preview`),
 og innstillinger og data ligger i `/etc/gutochat` og `/var/lib/gutochat`.
@@ -27,7 +28,7 @@ drift gjennom en natt. Se [prøvegrunnlaget](docs/no/VERSJONSNOTATER.md#prøvegr
 - [Feilsøking](docs/no/FEILSOKING.md)
 - [Versjonsnotater og begrensninger](docs/no/VERSJONSNOTATER.md)
 - [Bygge fra kilde](BYGGING_NO.md)
-- [Lisens og kildeleveranse](LISENS_NO.md)
+- [Lisens (GPLv3) og kildeleveranse](LISENS_NO.md)
 - [English](README.md)
 
 Kontakt: post@gutochat.no. [Nettside](https://www.gutochat.no/no/).

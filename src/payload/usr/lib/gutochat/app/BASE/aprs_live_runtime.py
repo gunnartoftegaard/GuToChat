@@ -123,7 +123,7 @@ class AprsLiveRuntimeConfig:
             radius_km=self.radius_km,
             host=self.host,
             port=self.port,
-            software_version="2.5.2",
+            software_version="2.5.3",
             connect_timeout_seconds=self.connect_timeout_seconds,
             read_timeout_seconds=self.read_timeout_seconds,
         )

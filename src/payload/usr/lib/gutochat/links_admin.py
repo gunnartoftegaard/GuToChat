@@ -341,6 +341,8 @@ def gateway(role, route, on, label, layout, *, protected, replace_file, write_ne
     except ValueError as error:
         raise RuntimeError(str(error)) from None
     new_cfg['meshtastic_radios'] = json.loads(json.dumps(cfg.get('meshtastic_radios')))
+    if 'meshcore_radios' in cfg:  # MESHCORE253 F5: keep the MeshCore selection
+        new_cfg['meshcore_radios'] = json.loads(json.dumps(cfg['meshcore_radios']))
     result, backup = _apply(role, layout, cfgdir, {'config.json': (layout.encoded(new_cfg), 0o640, s['gid'])},
                             protected=protected, replace_file=replace_file, write_new=write_new,
                             deactivate=deactivate, activate=activate, label='gateway', now=now)

@@ -1,4 +1,73 @@
-# GuToChat 2.5.2
+# GuToChat 2.5.3
+
+Program: 2.5.3. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
+Ny, valgfri driverpakke for MeshCore (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+
+Oppgrader fra 2.5.2 med
+`sudo apt-get --no-remove install ./gutochat_2.5.3_all.deb` og gjenoppta hver
+rolle etterpå. Innstillinger og data beholdes; se
+[Drift og oppgradering](DRIFT_OG_OPPGRADERING.md#senere-oppgraderinger).
+
+- **MeshCore som ny radiotype.** En MeshCore-radio med fastvaren «Companion USB»
+  kan registreres ved siden av Meshtastic-radioene, på Base og på Field. Velg
+  radiotypen «MeshCore (USB, Companion)» i «Installer radiomodul», eller bruk
+  `admin.py register-radio --kind meshcore_usb`. Driverpakken må være
+  installert først. Se [installasjonen](INSTALLASJON.md#valgfri-meshcore-radio).
+- **Meldinger.** I vinduet er MeshCore et eget nett. Du kan sende til kanalen
+  eller direkte til en kontakt. En direktemelding får «Bekreftet av
+  mottakernode» når mottakeren kvitterer. Mottatte meldinger lagres som
+  Meshtastic-meldinger, med radioens navn som nett.
+- **Kontakter og kart.** Kontaktene radioen kjenner, vises som mottakere. En
+  kontakt som har posisjon i kunngjøringen sin, vises på kartet. MeshCore-
+  posisjoner holdes lokalt: de publiseres ikke og sendes ikke til Field.
+- **Oppsett og enheter** har en ny kolonne Type (Meshtastic eller MeshCore).
+- **Lisens: GPLv3.** Fra 2.5.3 er GuToChat sin egen kode og dokumentasjon lisensiert
+  under GNU General Public License versjon 3 eller senere (GPL-3.0-or-later).
+  Utgivelsene til og med 2.5.2 ble gitt ut under MIT, og kopier av dem beholder
+  MIT-vilkårene. Se [LISENS_NO.md](../../LISENS_NO.md).
+- **Versjon 2.5.3** i vinduet («Programversjon 2.5.3»), i hjelpeteksten, i
+  oppsettsveiviseren og i versjonen som oppgis til APRS-IS. Vindustittelen er
+  fortsatt «GuToChat 2.5».
+
+Alt annet er som i 2.5.2 (se under).
+
+## Kjente begrensninger
+
+- MeshCore: bare fastvaren «Companion USB» over USB-kabel. GuToChat endrer
+  ingen innstillinger på radioen; frekvens, forhåndsinnstilling, navn og
+  kanaler stilles inn med MeshCores egne verktøy. MeshCore-meldinger
+  videresendes ikke mellom Base og Field, og MeshCore brukes ikke som
+  klokkekilde. Driverpakken er bare for arm64 og Python 3.13.
+- RTL-SDR Blog V4 og V4 Lite hører ingenting med Debian sin driver; se
+  «APRS-mottak» i [installasjonen](INSTALLASJON.md). RTL-SDR Blog V3 er prøvd.
+- Eldre APRS-iGate-køer har et separat urettet migrasjonsproblem og har ikke
+  godkjent oppgraderingsstøtte.
+- En Meshtastic-radio kan av og til bli stående uten å svare når den kobles til
+  («Timed out waiting for connection completion» i journalen). Trekk den ut og
+  sett den inn igjen.
+- Waveshare 433 MHz, Raspberry Pi 4, 32-bit og andre operativsystemer er ikke
+  prøvd.
+- Flyttingen fra den eldre driften gjøres i Terminal. Nøkler, radioer,
+  GPS-klokke, paritet, iGate, APRS-IS og kartpublisering tas ikke over av
+  `adopt` og settes opp med `admin.py`, som beskrevet i flyttingen.
+- Offline-kart viser én kartbit om gangen, og ingen kart følger med pakken.
+- Pakken er ikke signert. Kontroller filene med `SHA256SUMS` fra samme utgivelse.
+
+## Prøvegrunnlag
+
+- **Syntetiske prøver:** hele testsettet og `tools/check.py` mot den bygde
+  pakken; to bygg gir byte-like pakker. MeshCore-adapteren er prøvd mot en
+  simulert radio med det ekte biblioteket, og registrering, valg, aktivering,
+  vindu og kart er prøvd med egne tester og mutasjoner.
+- **Ekte radio:** en Heltec V3 868 MHz med «Companion USB» mot en Heltec
+  HTIT-Tracker 868 MHz med «Companion BLE»: mottak og sending på kanal 0
+  («Public») og en direktemelding med kvittering. Kartet med en ekte posisjon
+  og MeshCore på 433 MHz er ikke prøvd.
+- Øvrig prøvegrunnlag er som for 2.5.2 (se under).
+
+## Tidligere utgaver
+
+### GuToChat 2.5.2
 
 Program: 2.5.2. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
 
@@ -22,7 +91,7 @@ rolle etterpå. Innstillinger og data beholdes; se
 
 Alt annet er som i 2.5.1 (se under).
 
-## Kjente begrensninger
+#### Kjente begrensninger (2.5.2)
 
 - RTL-SDR Blog V4 og V4 Lite hører ingenting med Debian sin driver; se
   «APRS-mottak» i [installasjonen](INSTALLASJON.md). RTL-SDR Blog V3 er prøvd.
@@ -39,7 +108,7 @@ Alt annet er som i 2.5.1 (se under).
 - Offline-kart viser én kartbit om gangen, og ingen kart følger med pakken.
 - Pakken er ikke signert. Kontroller filene med `SHA256SUMS` fra samme utgivelse.
 
-## Prøvegrunnlag
+#### Prøvegrunnlag (2.5.2)
 
 - **Syntetiske prøver:** hele testsettet og `tools/check.py` mot den bygde
   pakken; to bygg gir byte-like pakker. Låsen i kø-løkka er prøvd med en falsk
@@ -48,8 +117,6 @@ Alt annet er som i 2.5.1 (se under).
 - **Låsetider:** på en kopi av en Base-database holdt broens egne
   oppstartssteg skrivelåsen under 1 ms hver.
 - Øvrig prøvegrunnlag er som for 2.5.1 (se under).
-
-## Tidligere utgaver
 
 ### GuToChat 2.5.1
 

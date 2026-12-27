@@ -120,6 +120,7 @@ from template_placeholders import (
     render_template,
 )
 from node_catalog import NodeCatalog
+import meshcore_view  # MESHCORE253 F5
 from position_store import PositionStore
 from roles import infer_role_from_config
 from protocol import (
@@ -144,7 +145,7 @@ from protocol import (
     control_transport_policy,
 )
 
-APP_VERSION = "2.5.2"
+APP_VERSION = "2.5.3"
 APP_DISPLAY_VERSION = "2.5"
 OFFLINE_MAP_RESIZE_DEBOUNCE_MS = 120
 MESH_TEXT_LIMIT = 220
@@ -457,6 +458,10 @@ class LoRaChatApp(tk.Tk):
         self.networks: dict[str, dict[str, Any]] = {}
         self.network_order: list[str] = []
         self.mesh_clients: dict[str, ApiClient] = {}
+        # MESHCORE253 F5: MeshCore adapters have their own clients and status (no queue, outbox or retry).
+        self.mc_clients: dict[str, ApiClient] = {}
+        self.meshcore_status: dict[str, dict[str, Any]] = {}
+        self.meshcore_keys: dict[str, dict[str, str | None]] = {}
         self.node_cache: dict[str, list[dict[str, Any]]] = {}
         self.local_mesh_status: dict[str, dict[str, Any]] = {}
         self.gateway_status: dict[str, dict[str, Any]] = {}
@@ -580,7 +585,7 @@ class LoRaChatApp(tk.Tk):
         self.app_title = f"{PRODUCT_NAME} {APP_DISPLAY_VERSION} - {self._title_role_label()}"
         self.title(self.app_title)
         self.geometry("1380x820")
-        self.minsize(1080, 680)
+        self.minsize(800, 480)  # MESHCORE253 F6 b4: the tabs scroll, so a small screen (VNC) still reaches every button
         self.protocol("WM_DELETE_WINDOW", self._close)
         self._edit_context_widget: tk.Misc | None = None
         self._edit_context_menu_visible = False
@@ -836,6 +841,17 @@ class LoRaChatApp(tk.Tk):
                 str(radio.get("api_host", "127.0.0.1")),
                 int(radio["api_port"]),
             )
+
+        for item in self.config.get("meshcore_radios", []):
+            radio = meshcore_view.network(item)
+            if radio is None:
+                continue
+            allowed, required = network_capability_allowed(self.config, meshcore_view.KIND, radio)
+            if not allowed:
+                self._record_blocked_network(item, meshcore_view.KIND, required)
+                continue
+            self._add_network(radio)
+            self.mc_clients[radio["key"]] = ApiClient("127.0.0.1", int(radio["api_port"]))
 
         for item in self.config.get("meshtastic_gateways", []):
             if not isinstance(item, dict) or not item.get("enabled", True):
@@ -1140,17 +1156,18 @@ class LoRaChatApp(tk.Tk):
             padding=(12, 0, 12, 8),
         ).pack(fill="x")
 
-        self.notebook = ttk.Notebook(self)
+        from setup_ui import ScrollNotebook  # MESHCORE253 F6 b4: every tab scrolls like «Oppsett og enheter»
+        self.notebook = ScrollNotebook(self)
         self.notebook.pack(fill="both", expand=True, padx=10, pady=(0, 8))
-        self.messages_tab = ttk.Frame(self.notebook)
-        self.nodes_tab = ttk.Frame(self.notebook)
-        self.position_history_tab = ttk.Frame(self.notebook)
-        self.map_tab = ttk.Frame(self.notebook)
-        self.online_map_tab = ttk.Frame(self.notebook)
-        self.system_tab = ttk.Frame(self.notebook)
-        self.operations_tab = ttk.Frame(self.notebook)
-        self.emergency_tab = ttk.Frame(self.notebook)
-        self.help_tab = ttk.Frame(self.notebook)
+        self.messages_tab = self.notebook.page()
+        self.nodes_tab = self.notebook.page()
+        self.position_history_tab = self.notebook.page()
+        self.map_tab = self.notebook.page()
+        self.online_map_tab = self.notebook.page()
+        self.system_tab = self.notebook.page()
+        self.operations_tab = self.notebook.page()
+        self.emergency_tab = self.notebook.page()
+        self.help_tab = self.notebook.page()
         self.notebook.add(self.messages_tab, text=self._t("tab.messages"))
         self.notebook.add(self.nodes_tab, text=self._t("tab.nodes"))
         self.notebook.add(self.position_history_tab, text=self._t("tab.position_history"))
@@ -3981,8 +3998,11 @@ class LoRaChatApp(tk.Tk):
         self._refresh_emergency_templates()
 
     def _build_help_tab(self) -> None:
-        text_widget = tk.Text(self.help_tab, wrap="word", padx=16, pady=14)
-        text_widget.pack(fill="both", expand=True)
+        help_scroll = ttk.Scrollbar(self.help_tab, orient="vertical")  # MESHCORE253 F6 b4: the help text is longer than the tab
+        help_scroll.pack(side="right", fill="y")
+        text_widget = tk.Text(self.help_tab, wrap="word", padx=16, pady=14, yscrollcommand=help_scroll.set)
+        help_scroll.configure(command=text_widget.yview)
+        text_widget.pack(side="left", fill="both", expand=True)
         text_widget.insert("1.0", self._t("help.body"))
         text_widget.configure(state="disabled")
 
@@ -6146,6 +6166,8 @@ class LoRaChatApp(tk.Tk):
         network = self.networks.get(network_key, {})
         if network.get("kind") == "mesh_local":
             return self.local_mesh_status.get(network_key, {})
+        if network.get("kind") == meshcore_view.KIND:
+            return self.meshcore_status.get(network_key, {})
         if network.get("kind") == "mesh_gateway":
             return self.gateway_status.get(network_key, {})
         return {}
@@ -6423,6 +6445,15 @@ class LoRaChatApp(tk.Tk):
     def _meshtastic_text_usage(text: str) -> tuple[int, int]:
         return len(text.encode("utf-8")), MESH_TEXT_LIMIT
 
+    def _meshcore_text_usage(self, network: dict[str, Any], text: str, broadcast: bool | None = None) -> tuple[int, int]:
+        if broadcast is None:
+            broadcast = self._message_type_code() != "direct"
+        return meshcore_view.text_usage(self.meshcore_status.get(network["key"], {}), text, broadcast)
+
+    def _meshcore_reason(self, error: Any) -> str:
+        code = meshcore_view.reason_code(error)
+        return self._t("meshcore.reason." + code) if code else str(error)
+
     def _validate_meshtastic_text(self, text: str) -> int:
         used, limit = self._meshtastic_text_usage(text)
         if used > limit:
@@ -6446,6 +6477,13 @@ class LoRaChatApp(tk.Tk):
                     station=self._station_display_name(),
                     recipient=recipient if direct else self._t("messages.route.all_waveshare"),
                 )
+            )
+        elif network["kind"] == meshcore_view.KIND:
+            route = self._t(
+                "messages.route.meshcore_local",
+                station=self._station_display_name(),
+                network=network["label"],
+                recipient=recipient,
             )
         elif network["kind"] == "mesh_local":
             route = (
@@ -6483,6 +6521,10 @@ class LoRaChatApp(tk.Tk):
                 used = text_bytes
                 limit = self.max_text_bytes
                 detail = self._t("messages.counter.waveshare", used=used, limit=limit)
+                remaining = limit - used
+            elif network["kind"] == meshcore_view.KIND:
+                used, limit = self._meshcore_text_usage(network, text)
+                detail = self._t("messages.counter.meshcore_local", used=used, limit=limit)
                 remaining = limit - used
             elif network["kind"] == "mesh_local":
                 used, limit = self._meshtastic_text_usage(text)
@@ -6635,6 +6677,22 @@ class LoRaChatApp(tk.Tk):
                 self.ws_client.call(
                     {"command": "send", "destination": destination, "text": text}
                 )
+            elif network["kind"] == meshcore_view.KIND:
+                recipient = self._selected_recipient()
+                is_broadcast = recipient["destination"] == "broadcast"
+                used, limit = self._meshcore_text_usage(network, text, is_broadcast)
+                if used > limit:
+                    raise ValueError(
+                        self._t("messages.meshcore_too_long", used=used, limit=limit, network=network["label"])
+                    )
+                try:
+                    request = meshcore_view.send_request(
+                        text, recipient["destination"], is_broadcast, int(network.get("channel_index", 0)),
+                        self.meshcore_keys.get(network["key"], {}),
+                    )
+                    self.mc_clients[network["key"]].call(request)
+                except (RuntimeError, ValueError) as error:
+                    raise ValueError(self._t("messages.meshcore_error", reason=self._meshcore_reason(error))) from None
             elif network["kind"] == "mesh_local":
                 recipient = self._selected_recipient()
                 is_broadcast = recipient["destination"] == "broadcast"
@@ -8451,6 +8509,23 @@ class LoRaChatApp(tk.Tk):
             except Exception as exc:
                 self.local_mesh_status[key] = {"online": False, "last_error": str(exc)}
                 self._reload_catalog_network(key)
+        self._refresh_meshcore_nodes()
+
+    def _refresh_meshcore_nodes(self) -> None:
+        """MESHCORE253 F5: MeshCore contacts into the node catalog (read only from the local adapter)."""
+        for key, client in self.mc_clients.items():
+            try:
+                status = client.call({"command": "status"})["status"]
+                nodes = client.call({"command": "nodes"})["nodes"]
+                self.meshcore_status[key] = status
+                self.meshcore_keys[key] = meshcore_view.contact_keys(nodes)
+                rows = [row for row in (meshcore_view.catalog_row(node) for node in nodes) if row]
+                if rows:
+                    self.catalog.upsert_many(key, rows, source="meshcore:" + key)
+                self._reload_catalog_network(key)
+            except Exception as exc:
+                self.meshcore_status[key] = {"online": False, "last_error": str(exc)}
+                self._reload_catalog_network(key)
 
     def request_all_nodes(self, *, force: bool = False) -> None:
         now = time.monotonic()
@@ -8627,7 +8702,7 @@ class LoRaChatApp(tk.Tk):
 
     def add_manual_node(self) -> None:
         mesh_keys = [
-            key for key in self.network_order if self.networks[key]["kind"] != "waveshare"
+            key for key in self.network_order if self.networks[key]["kind"] not in ("waveshare", meshcore_view.KIND)
         ]
         if not mesh_keys:
             messagebox.showwarning(self._t("nodes.no_meshtastic_title"), self._t("nodes.no_meshtastic_body"))
@@ -8894,6 +8969,15 @@ class LoRaChatApp(tk.Tk):
                         network=self.networks[key]["label"],
                         error=exc,
                     )
+                )
+        for key, client in self.mc_clients.items():
+            try:
+                status = client.call({"command": "status"})["status"]
+                if not status.get("online"):
+                    problems.append(self._t("system.self_test.mesh_offline", network=self.networks[key]["label"]))
+            except Exception as exc:
+                problems.append(
+                    self._t("system.self_test.mesh_service_error", network=self.networks[key]["label"], error=exc)
                 )
         if problems:
             text = self._t(
@@ -10664,6 +10748,23 @@ class LoRaChatApp(tk.Tk):
                         ) + " • " + receive_detail,
                     )
                 )
+            elif network["kind"] == meshcore_view.KIND:
+                status = self.meshcore_status.get(key, {})
+                receive_state, receive_detail = receive_health_presentation(status, self._t)
+                rows.append(
+                    (
+                        network["label"],
+                        receive_state,
+                        self._t(
+                            "system.detail.meshcore_local",
+                            name=status.get("local_name", ""),
+                            nodes=status.get("node_count", 0),
+                            pending=status.get("pending_acks", 0),
+                            version=status.get("firmware", "?"),
+                            error=status.get("last_error", ""),
+                        ) + " • " + receive_detail,
+                    )
+                )
             elif network["kind"] == "mesh_gateway":
                 status = self.gateway_status.get(key, {})
                 stale = self._gateway_is_stale(status)
@@ -10987,6 +11088,14 @@ class LoRaChatApp(tk.Tk):
                             "shell.status.network_ok"
                             if online
                             else "shell.status.network_offline",
+                            network=network["label"],
+                        )
+                    )
+                elif network["kind"] == meshcore_view.KIND:
+                    online = self.meshcore_status.get(key, {}).get("online")
+                    status_parts.append(
+                        self._t(
+                            "shell.status.network_ok" if online else "shell.status.network_offline",
                             network=network["label"],
                         )
                     )

@@ -1,28 +1,38 @@
 # Licensing and matching source delivery
 
-Project-owned GuToChat/GuToMap material retains the MIT licence in LICENSE and
-original notices. Dependencies keep their component-specific licences.
+Copyright (c) 2026 Gunnar Toftegaard.
 
-Meshtastic Python2.7.9 is GPL-3.0-only and is imported in-process by the radio
-components. The Meshtastic-enabled combined program is offered under GPLv3-only
-terms, with original MIT permissions and all upstream notices preserved. Separate
-DEB files do not make the imported library an independent program. The complete
-delivery is not described as MIT-only. No third-party code is relicensed.
+From GuToChat 2.5.3, the project-owned GuToChat/GuToMap source code and
+documentation are licensed under the GNU General Public License, version 3 or
+(at your option) any later version (GPL-3.0-or-later). The full licence text is
+in [LICENSE](LICENSE) and [LICENSES/GPL-3.0.txt](LICENSES/GPL-3.0.txt).
 
-Full GPL text: [GPLv3](LICENSES/GPL-3.0.txt). Preserve the project MIT notice and
-component notices when copying or distributing. Source access is part of the
-release, not an optional paid service.
+The releases up to and including 2.5.2 (preview18 to 2.5.2) were published with
+the project-owned material under the MIT licence. Copies of those releases keep
+the MIT permissions they were given.
 
-Publish the matching source/build ZIP next to BOTH binary packages, with hashes
-and an accessible link from the same release. Do not publish the binaries alone.
-RELEASE_ASSETS.json identifies exact files. The source ZIP includes exact project
-and driver trees,15 upstream source archives and wheels, matching protocol schemas,
-Google Protobuf/libyaml sources, upstream recipes and provenance. Driver4 installs
-the additional libyaml,utf8_range and protocol notices.
+Third-party components keep their own licences. No third-party code is
+relicensed.
 
-The supplied tools reconstruct the DEBs; original wheels account for library bytes.
-Native-library compilation from source has not been performed. This is not a claim
-of complete legal clearance or exhaustive transitive notice review.
+- `gutochat-meshtastic-driver` bundles Meshtastic Python 2.7.9 (GPL-3.0-only)
+  and its dependencies. The radio components import it in the same process, so
+  GuToChat together with this driver is distributed under GPLv3-only terms.
+- `gutochat-meshcore-driver` bundles meshcore 2.3.25 (MIT), pyserial-asyncio-fast
+  0.16 and pyserial 3.5 (BSD-3-Clause), pycayennelpp 2.4.0 (MIT) and
+  pycryptodome 4.8.1 (BSD-2-Clause and public domain parts). The upstream
+  notices are installed with the package.
 
-References: [GPLv3 sections1,5,6](https://www.gnu.org/licenses/gpl.en.html),
+Source access is part of each release, not an optional paid service. Publish
+the matching source/build ZIP next to all binary packages, with checksums and a
+link from the same release. Do not publish the binary packages alone.
+RELEASE_ASSETS.json identifies the exact files. The source ZIP contains the
+exact project and driver trees, the upstream source archives and wheels, the
+matching protocol schemas, upstream recipes and provenance.
+
+The supplied tools rebuild the DEB packages; the original wheels account for
+the library bytes. Native libraries have not been compiled from source. This is
+not a claim of complete legal clearance or of an exhaustive review of
+transitive notices.
+
+References: [GPLv3 sections 1, 5 and 6](https://www.gnu.org/licenses/gpl.en.html),
 [GNU FAQ on combined modules](https://www.gnu.org/licenses/gpl-faq.en.html#GPLModuleLicense).

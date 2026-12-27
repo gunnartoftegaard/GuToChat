@@ -111,6 +111,11 @@ def network_capability_allowed(
     config: Mapping[str, Any], kind: str, item: Mapping[str, Any] | None = None
 ) -> tuple[bool, str | None]:
     """Return ``(allowed, required_capability)`` for one network descriptor."""
+    if kind == "meshcore_local":
+        # MESHCORE253: the registration is the gate (USB identity, band and channel checked there);
+        # the hardware profile does not list MeshCore. Only a registered MeshCore band is allowed.
+        explicit = str((item or {}).get("capability") or "")
+        return explicit in {"meshcore_local_868", "meshcore_local_433"}, None
     required = required_network_capability(kind, item)
     view = runtime_capability_view(config)
     if required is None:

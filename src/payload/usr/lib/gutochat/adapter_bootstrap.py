@@ -4,6 +4,7 @@ from adapter_manifest import require
 
 CODE = pathlib.Path('/usr/lib/gutochat')
 DRIVER = pathlib.Path('/usr/lib/gutochat-meshtastic-driver/python')
+MESHCORE_DRIVER = pathlib.Path('/usr/lib/gutochat-meshcore-driver/python')  # MESHCORE253 F3
 
 def role_namespace(folder):
     # Production helpers use app.<helper>; bind that namespace to this role's
@@ -47,6 +48,21 @@ def validate_config(config, role, route, observation):
         # 2.5.0 (point 14): signed status and control from Field, only on a forwarded route and only from that Field.
         require(all(f is True for f in flags) and gateway is True and config.get('remote_base_control_route')==route and config.get('remote_base_status_route')==route
                 and config.get('remote_base_control_field_addresses')==[target] and config.get('remote_base_status_field_addresses')==[target], 'ADAPTER_PUBLICATION_NOT_AUTHORIZED')
+    require(config.get('database')=='/var/lib/gutochat/data/'+role+'/core.sqlite', 'ADAPTER_DATA_NAMESPACE_INVALID')
+    return record['band']
+
+def validate_meshcore_config(config, role, route, observation):
+    """MESHCORE253 F3: the same checks for a MeshCore adapter; it never forwards, never publishes, never carries parity."""
+    require(role in ('base','field') and isinstance(route,str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}',route), 'ADAPTER_ARGUMENT_INVALID')
+    require(config.get('role')==role and config.get('private_radio_enabled') is False and 'meshtastic' not in config, 'ADAPTER_ROLE_INVALID')
+    record=config.get('optional_adapter')
+    require(isinstance(record,dict) and set(record)=={'schema_version','band','identity_sha256'} and record['schema_version']==1 and record['band'] in ('433','868'), 'ADAPTER_REGISTRATION_INVALID')
+    mesh=config.get('meshcore')
+    require(isinstance(mesh,dict) and mesh.get('route_key')==route and mesh.get('serial_port')==observation['stable_path'] and record['identity_sha256']==observation['identity_sha256'], 'REGISTERED_USB_CHANGED')
+    require(mesh.get('api_host')=='127.0.0.1' and type(mesh.get('api_port')) is int and 1024<=mesh['api_port']<=65535 and type(mesh.get('channel_index')) is int and 0<=mesh['channel_index']<=7, 'ADAPTER_ENDPOINT_INVALID')
+    require(mesh.get('capability')=='meshcore_local_'+record['band'], 'ADAPTER_BAND_INVALID')
+    require(mesh.get('structured_gateway') is False and mesh.get('forward_inbound_to') is None and mesh.get('forward_tag')=='MC', 'ADAPTER_FORWARDING_NOT_AUTHORIZED')
+    require(not any(config.get(k,False) for k in ('map_aprs_live_enabled','map_aprs_headless_enabled','field_base_parity_enabled','aprs_field_sync_enabled','remote_base_control_enabled','remote_base_status_enabled')), 'ADAPTER_PUBLICATION_NOT_AUTHORIZED')
     require(config.get('database')=='/var/lib/gutochat/data/'+role+'/core.sqlite', 'ADAPTER_DATA_NAMESPACE_INVALID')
     return record['band']
 

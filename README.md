@@ -1,8 +1,8 @@
 # GuToChat
 
 GuToChat sends messages and positions over your own radio, without a mobile
-network or the internet. A fixed station (Base) brings Meshtastic networks and APRS
-together in one database and on one offline map, and a field unit (Field) reaches
+network or the internet. A fixed station (Base) brings Meshtastic and MeshCore networks
+and APRS together in one database and on one offline map, and a field unit (Field) reaches
 Base over a private LoRa link. Field sees the status of Base but does not control it.
 Read more at [gutochat.no](https://www.gutochat.no/en/).
 
@@ -11,7 +11,8 @@ Read more at [gutochat.no](https://www.gutochat.no/en/).
 GuToChat provides Base and Field roles. The core requires no mandatory radio;
 a radio messaging route requires a selected, configured adapter.
 
-This is GuToChat 2.5.2, a corrective release after 2.5.1. It can move data
+This is GuToChat 2.5.3. It adds MeshCore as a second radio type next to Meshtastic,
+and from this release GuToChat is licensed under GPLv3. It can move data
 from the older installation in the home folder; see [the move](docs/en/OPERATION_AND_UPGRADES.md#moving-from-the-older-installation).
 2.5.0 was the first regular release after the preview series (the last was preview20). The package is now named `gutochat` (previously
 `gutochat-preview`), and settings and data live in `/etc/gutochat` and
@@ -29,7 +30,7 @@ through a night. See [the test basis](docs/en/RELEASE_NOTES.md#test-basis).
 - [Troubleshooting](docs/en/TROUBLESHOOTING.md)
 - [Release notes and limitations](docs/en/RELEASE_NOTES.md)
 - [Build from source](BUILDING.md)
-- [Licensing and source delivery](LICENSING.md)
+- [Licence (GPLv3) and source delivery](LICENSING.md)
 - [Norsk](README_NO.md)
 
 Contact: post@gutochat.no. [Website](https://www.gutochat.no/en/).

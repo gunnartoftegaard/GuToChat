@@ -16,11 +16,13 @@ def load(role):
         else:sys.modules['sqlite_resilience']=previous
     store=module('synthetic_messages_'+role,p/'message_store.py')
     tree=ast.parse((p/'meshbridge.py').read_bytes())
-    bridge=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='BridgeStore')
+    held=p/'bridge_store.py' if (p/'bridge_store.py').exists() else p/'meshbridge.py'  # 2.5.3: BridgeStore moved verbatim to bridge_store.py
+    store_tree=ast.parse(held.read_bytes())
+    bridge=next(n for n in store_tree.body if isinstance(n,ast.ClassDef) and n.name=='BridgeStore')
     scope=dict(contextmanager=contextlib.contextmanager,sqlite3=sqlite3,time=time,datetime=datetime,Path=pathlib.Path,json=json,LOG=logging.getLogger('synthetic'),BROADCAST_NUM=0xffffffff,MessageStore=store.MessageStore,sqlite_locked_retry=retry.sqlite_locked_retry)
-    nodes=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='now_iso']+[bridge]
+    nodes=[n for n in store_tree.body if isinstance(n,ast.FunctionDef) and n.name=='now_iso']+[bridge]
     program=ast.Module(body=[ast.ImportFrom(module='__future__',names=[ast.alias(name='annotations')],level=0)]+nodes,type_ignores=[])
-    exec(compile(ast.fix_missing_locations(program),str(p/'meshbridge.py'),'exec'),scope)
+    exec(compile(ast.fix_missing_locations(program),str(held),'exec'),scope)
     guards={}
     for n in ast.walk(tree):
         if isinstance(n,ast.FunctionDef) and n.name in ('_remote_status_allowed','_privileged_remote_allowed','_handle_gateway_control'):

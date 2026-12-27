@@ -14,9 +14,41 @@ class CommissionError(ValueError):
     pass
 
 
-# Radio types that can be registered. 2.5.0 has Meshtastic over USB; MeshCore and LoRa APRS
-# come in a later version as new types with their own adapter (see MESH250MAP).
-ADAPTER_KINDS = ('meshtastic_usb',)
+# Radio types that can be registered. 2.5.0 has Meshtastic over USB; 2.5.3 adds MeshCore (companion
+# firmware over USB, MESHCORE253). LoRa APRS comes later as a type of its own. Each type has its own
+# section in the adapter config, its own capability, file, unit and forward tag; a Meshtastic
+# registration gives exactly the same files as in 2.5.2.
+KINDS = {
+    'meshtastic_usb': {'section': 'meshtastic', 'capability': 'meshtastic_local_', 'file': 'mesh-', 'unit': 'mesh',
+                       'tag': 'MT', 'prefixes': ('mesh',), 'name': 'Meshtastic', 'gateway': True},
+    'meshcore_usb': {'section': 'meshcore', 'capability': 'meshcore_local_', 'file': 'mc-', 'unit': 'mc',
+                     'tag': 'MC', 'prefixes': ('meshcore', 'mc'), 'name': 'MeshCore', 'gateway': False},
+}
+ADAPTER_KINDS = tuple(KINDS)
+SECTIONS = tuple(spec['section'] for spec in KINDS.values())
+
+
+def kind_of_config(config):
+    """The radio type of an adapter config: exactly one known section must be present."""
+    found = [kind for kind, spec in KINDS.items() if isinstance(config, dict) and spec['section'] in config]
+    require(len(found) == 1 and isinstance(config[KINDS[found[0]]['section']], dict), 'ADAPTER_CONFIG_INVALID')
+    return found[0]
+
+
+def section(config):
+    """The adapter section of a config (config['meshtastic'] or config['meshcore'])."""
+    return config[KINDS[kind_of_config(config)]['section']]
+
+
+def config_file(kind, route):
+    return KINDS[kind]['file'] + route + '.json'
+
+
+def kind_ready(dependencies_ready, kind):
+    """True (all types, as the lifecycle re-derives registered files) or {kind: bool} from the root installer."""
+    if dependencies_ready is True:
+        return True
+    return isinstance(dependencies_ready, dict) and dependencies_ready.get(kind) is True
 
 
 def require(condition, reason):
@@ -65,10 +97,15 @@ def without_private_radio(core):
     return plain
 
 
-def forward_tag(route):
-    """Tag on text forwarded to Field, as on the running Base: mesh868 -> MT868, mesh433f -> MT433F."""
-    rest = route[4:] if route.lower().startswith('mesh') and len(route) > 4 else route
-    return ('MT' + re.sub(r'[^A-Za-z0-9]', '', rest).upper())[:16]
+def forward_tag(route, kind='meshtastic_usb'):
+    """Tag on text forwarded to Field, as on the running Base: mesh868 -> MT868, mesh433f -> MT433F (MeshCore: mc868 -> MC868)."""
+    spec = KINDS[kind]
+    rest = route
+    for prefix in spec['prefixes']:
+        if route.lower().startswith(prefix) and len(route) > len(prefix):
+            rest = route[len(prefix):]
+            break
+    return (spec['tag'] + re.sub(r'[^A-Za-z0-9]', '', rest).upper())[:16]
 
 
 def check_links(links, role, core, devices):
@@ -78,6 +115,9 @@ def check_links(links, role, core, devices):
     require(role == 'base' and isinstance(links, dict) and set(links) == {'forward_routes', 'parity_route', 'field_address'}, 'LINKS_INVALID')
     routes = links['forward_routes']
     require(isinstance(routes, list) and routes and len(set(routes)) == len(routes) and set(routes) <= {d.get('route_key') for d in devices}, 'LINKS_INVALID')
+    # MESHCORE253: only Meshtastic radios forward to Field or carry parity until the MeshCore adapter can.
+    kinds = {d.get('route_key'): d.get('kind') for d in devices}
+    require(all(KINDS.get(kinds[r], {}).get('gateway') is True for r in routes), 'LINKS_ROUTE_KIND_NOT_SUPPORTED')
     require(links['parity_route'] is None or links['parity_route'] in routes, 'LINKS_INVALID')
     require(type(links['field_address']) is int and 2 <= links['field_address'] <= 254, 'LINKS_INVALID')
     return links
@@ -95,7 +135,7 @@ def make_recipe(core, registration, registry, devices, inventory, dependencies_r
         core = dict(core, meshtastic_gateways=[])  # Field's gateways go through Base, never through its own adapters
     require(set(core) == {'role','address','node_name','station_name','ui_language','private_radio_enabled','meshtastic_radios','meshtastic_gateways','api_host','api_port','database','contacts_file','ui_state_file','offline_map_directory','map_aprs_database','map_aprs_live_enabled','map_aprs_headless_enabled','ui_refresh_interval_seconds'}, 'CORE_ONLY_BASELINE_REQUIRED')
     require(core['private_radio_enabled'] is False and core['meshtastic_gateways'] == [] and core['api_host'] == '127.0.0.1', 'CORE_ONLY_BASELINE_REQUIRED')
-    require(isinstance(dependencies_ready, bool) and dependencies_ready, 'MESHTASTIC_DEPENDENCIES_REQUIRED')
+    require(dependencies_ready is True or isinstance(dependencies_ready, dict), 'MESHTASTIC_DEPENDENCIES_REQUIRED')
     require(set(registration) == {'schema_version', 'selection', 'units'} and registration['schema_version'] == 1, 'REGISTRATION_INVALID')
     selection = registration['selection']
     require(isinstance(selection, dict) and set(selection) == {'role', 'language', 'username', 'groupname', 'uid', 'gid'}, 'ACCOUNT_FIELDS_INVALID')
@@ -121,6 +161,9 @@ def make_recipe(core, registration, registry, devices, inventory, dependencies_r
     configs, units, bindings, facts = {}, {}, {}, {}
     for item in devices:
         validate_device(item)
+        kind = item['kind']
+        spec = KINDS[kind]
+        require(kind_ready(dependencies_ready, kind), spec['name'].upper() + '_DEPENDENCIES_REQUIRED')
         key = item['route_key']
         require(item['usb_id'] in inventory, 'USB_NOT_OBSERVED')
         observed = inventory[item['usb_id']]
@@ -128,15 +171,15 @@ def make_recipe(core, registration, registry, devices, inventory, dependencies_r
         require(key not in keys and item['api_port'] not in ports, 'DUPLICATE_ROUTE_OR_PORT')
         require(observed['stable_path'] not in paths and observed['identity_sha256'] not in identities and observed['device_number'] not in numbers, 'DUPLICATE_PHYSICAL_DEVICE')
         keys.add(key);ports.add(item['api_port']);paths.add(observed['stable_path']);identities.add(observed['identity_sha256']);numbers.add(observed['device_number'])
-        filename = 'mesh-'+key+'.json'
-        unit = 'gutochat-'+role+'-mesh-'+key+'.service'
-        capability = 'meshtastic_local_'+item['band']
+        filename = config_file(kind, key)
+        unit = 'gutochat-'+role+'-'+spec['unit']+'-'+key+'.service'
+        capability = spec['capability']+item['band']
         config = copy.deepcopy(core)
         config['optional_adapter'] = {'schema_version': 1, 'band': item['band'], 'identity_sha256': observed['identity_sha256']}
         config.update(field_base_parity_enabled=False, aprs_field_sync_enabled=False, remote_base_control_enabled=False, remote_base_status_enabled=False)
-        config['meshtastic'] = {'route_key': key, 'serial_port': observed['stable_path'], 'api_host': '127.0.0.1', 'api_port': item['api_port'], 'channel_index': item['channel_index'], 'network_name': item['label'], 'capability': capability, 'structured_gateway': False, 'forward_inbound_to': None, 'cursor_key': 'module-'+key, 'uid_prefix': 'module-'+key, 'forward_tag': 'MT'}
+        config[spec['section']] = {'route_key': key, 'serial_port': observed['stable_path'], 'api_host': '127.0.0.1', 'api_port': item['api_port'], 'channel_index': item['channel_index'], 'network_name': item['label'], 'capability': capability, 'structured_gateway': False, 'forward_inbound_to': None, 'cursor_key': 'module-'+key, 'uid_prefix': 'module-'+key, 'forward_tag': spec['tag']}
         if links is not None and key in links['forward_routes']:
-            config['meshtastic'].update(structured_gateway=True, forward_inbound_to=links['field_address'], forward_tag=forward_tag(key))
+            config[spec['section']].update(structured_gateway=True, forward_inbound_to=links['field_address'], forward_tag=forward_tag(key, kind))
             if links['parity_route'] == key:
                 fa = links['field_address']
                 config.update(field_base_parity_enabled=True, aprs_field_sync_enabled=True,
@@ -147,7 +190,7 @@ def make_recipe(core, registration, registry, devices, inventory, dependencies_r
         require(not any(core.get(k, False) for k in ('map_aprs_live_enabled', 'map_aprs_headless_enabled')), 'PUBLICATION_CHANGE_REQUIRES_REVIEW')
         configs[filename] = config
         units[unit] = (
-            '[Unit]\nDescription=GuToChat optional Meshtastic adapter\nAfter='+expected['core_unit']+'\nRequires='+expected['core_unit']+'\n'
+            '[Unit]\nDescription=GuToChat optional '+spec['name']+' adapter\nAfter='+expected['core_unit']+'\nRequires='+expected['core_unit']+'\n'
             '[Service]\nType=simple\nUser='+selection['username']+'\nGroup='+selection['groupname']+'\nSupplementaryGroups=dialout\n'
             'ExecStart=/usr/bin/python3 -I /usr/lib/gutochat/adapter_entry.py '+role+' '+key+'\n'
             'NoNewPrivileges=yes\nProtectHome=yes\nProtectSystem=strict\nPrivateDevices=no\nDevicePolicy=closed\nDeviceAllow='+observed['stable_path']+' rw\n'

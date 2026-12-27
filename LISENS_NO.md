@@ -1,28 +1,39 @@
 # Lisens og tilhørende kildeleveranse
 
-Prosjekteid GuToChat/GuToMap-materiale beholder MIT-lisensen i LICENSE og
-opprinnelige merknader. Avhengigheter beholder komponentenes egne lisenser.
+Copyright (c) 2026 Gunnar Toftegaard.
 
-Meshtastic Python2.7.9 er GPL-3.0-only og importeres i radiokomponentenes prosess.
-Det kombinerte programmet med Meshtastic tilbys under GPLv3-only-vilkår, mens
-MIT-tillatelsene og alle oppstrømsmerknader beholdes. Separate DEB-filer gjør ikke
-det importerte biblioteket til et uavhengig program. Hele leveransen beskrives
-ikke som MIT-only. Tredjepartskode gis ikke ny lisens.
+Fra GuToChat 2.5.3 er den prosjekteide GuToChat/GuToMap-kildekoden og
+dokumentasjonen lisensiert under GNU General Public License, versjon 3 eller
+(etter ditt valg) en senere versjon (GPL-3.0-or-later). Hele lisensteksten står
+i [LICENSE](LICENSE) og [LICENSES/GPL-3.0.txt](LICENSES/GPL-3.0.txt).
 
-Full GPL-tekst: [GPLv3](LICENSES/GPL-3.0.txt). Behold prosjektets MIT-merknad og
-komponentenes merknader ved kopiering og distribusjon. Kildetilgang er del av
-utgivelsen, ikke en valgfri betalingstjeneste.
+Utgivelsene til og med 2.5.2 (preview18 til 2.5.2) ble publisert med det
+prosjekteide materialet under MIT-lisensen. Kopier av disse utgivelsene
+beholder MIT-tillatelsene de ble gitt med.
 
-Legg tilhørende kilde-/bygge-ZIP ved BEGGE binærpakkene, med kontrollsummer og
-tilgjengelig lenke fra samme utgivelse. Binærpakkene skal ikke publiseres alene.
-RELEASE_ASSETS.json identifiserer filene. Kildevedlegget inneholder eksakte prosjekt-
-og drivertrær,15 oppstrømskildearkiver og wheels, tilhørende protokollskjemaer,
-Google Protobuf/libyaml-kilder, oppstrømsoppskrifter og opprinnelsesinformasjon.
-Driver4 installerer tilleggsmerknader for libyaml,utf8_range og protokollene.
+Tredjepartskomponenter beholder sine egne lisenser. Tredjepartskode gis ikke
+ny lisens.
 
-Verktøyene rekonstruerer DEB-pakkene; opprinnelige wheels forklarer bibliotekbytene.
-Native biblioteker er ikke kompilert fra kilde i denne prøven. Dette er ikke en
-erklæring om full juridisk klarering eller uttømmende transitive lisensmerknader.
+- `gutochat-meshtastic-driver` inneholder Meshtastic Python 2.7.9
+  (GPL-3.0-only) og avhengighetene. Radiokomponentene importerer den i samme
+  prosess, så GuToChat sammen med denne driveren distribueres under
+  GPLv3-only-vilkår.
+- `gutochat-meshcore-driver` inneholder meshcore 2.3.25 (MIT),
+  pyserial-asyncio-fast 0.16 og pyserial 3.5 (BSD-3-Clause), pycayennelpp 2.4.0
+  (MIT) og pycryptodome 4.8.1 (BSD-2-Clause og deler i det fri). Merknadene fra
+  oppstrøm installeres med pakken.
 
-Grunnlag: [GPLv3 avsnitt1,5,6](https://www.gnu.org/licenses/gpl.en.html),
+Kildetilgang er del av hver utgivelse, ikke en valgfri betalingstjeneste. Legg
+tilhørende kilde-/bygge-ZIP ved alle binærpakkene, med kontrollsummer og lenke
+fra samme utgivelse. Binærpakkene skal ikke publiseres alene.
+RELEASE_ASSETS.json identifiserer filene. Kildevedlegget inneholder eksakte
+prosjekt- og drivertrær, oppstrømskildearkiver og wheels, tilhørende
+protokollskjemaer, oppstrømsoppskrifter og opprinnelsesinformasjon.
+
+Verktøyene bygger DEB-pakkene på nytt; de opprinnelige wheels forklarer
+bibliotekbytene. Native biblioteker er ikke kompilert fra kilde. Dette er ikke
+en erklæring om full juridisk klarering eller en uttømmende gjennomgang av
+transitive lisensmerknader.
+
+Grunnlag: [GPLv3 avsnitt 1, 5 og 6](https://www.gnu.org/licenses/gpl.en.html),
 [GNU FAQ om kombinerte moduler](https://www.gnu.org/licenses/gpl-faq.en.html#GPLModuleLicense).

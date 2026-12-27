@@ -36,8 +36,8 @@ class ProtectedStore:
     def path(self,space,name):
         require(space in ('config','unit') and isinstance(name,str),'PATH_NAMESPACE_INVALID')
         if space=='config':
-            valid=name in ('config.json','installation.json','registry.json','module_registration.json') or re.fullmatch(r'mesh-[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}\.json',name)
-        else:valid=name in ('gutochat-'+self.role+'-core.service','gutochat-'+self.role+'-broker.service') or re.fullmatch(r'gutochat-'+self.role+r'-mesh-[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}\.service',name)
+            valid=name in ('config.json','installation.json','registry.json','module_registration.json') or re.fullmatch(r'(mesh|mc)-[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}\.json',name)  # MESHCORE253 F6: mc- for MeshCore
+        else:valid=name in ('gutochat-'+self.role+'-core.service','gutochat-'+self.role+'-broker.service') or re.fullmatch(r'gutochat-'+self.role+r'-(mesh|mc)-[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}\.service',name)
         require(valid,'FILE_NAME_INVALID')
         parent=self.config if space=='config' else self.unit;protected(parent,True)
         return parent/name
@@ -100,7 +100,7 @@ class BrokerServices:
         require(role in ('base','field'),'ROLE_INVALID')
         self.role=role;self.broker='gutochat-'+role+'-broker.service'
         self.adapters=set(adapter_units)
-        require(all(re.fullmatch(r'gutochat-'+role+r'-mesh-[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}\.service',n) for n in self.adapters),'SERVICE_NAMESPACE_INVALID')
+        require(all(re.fullmatch(r'gutochat-'+role+r'-(mesh|mc)-[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}\.service',n) for n in self.adapters),'SERVICE_NAMESPACE_INVALID')  # MESHCORE253 F6
     @staticmethod
     def command(*args,check=True):return subprocess.run(['/usr/bin/systemctl',*args],capture_output=True,text=True,check=check,timeout=30)
     def snapshot_broker(self):return {'active':self.command('is-active',self.broker,check=False).stdout.strip()=='active'}

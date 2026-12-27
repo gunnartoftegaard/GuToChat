@@ -55,7 +55,7 @@ def make_factory(registry_path=REGISTRY):
             deadline=time.monotonic()+HEALTH_SECONDS
             while time.monotonic()<deadline:
                 try:
-                    cfg=protected_json(root/files[unit]);api=cfg if unit==core_unit else cfg['meshtastic']
+                    cfg=protected_json(root/files[unit]);api=cfg if unit==core_unit else cfg['meshtastic'] if 'meshtastic' in cfg else cfg['meshcore']  # MESHCORE253
                     port=api.get('api_port',8765)
                     if type(port) is not int or not 1024<=port<=65535:return False
                     with socket.create_connection(('127.0.0.1',port),timeout=.5) as sock:
