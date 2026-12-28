@@ -22,7 +22,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-APP_VERSION = "2.5.3"
+APP_VERSION = "2.5.8"
 
 _SENSITIVE_KEYS = {
     "password",

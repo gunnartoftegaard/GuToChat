@@ -117,19 +117,35 @@ def forward_tag(route):
     return ('MT' + re.sub(r'[^A-Za-z0-9]', '', rest).upper())[:16]
 
 
-def links_record(forward_routes, parity_route):
-    """Base's links.json: routes forwarded to Field and the route that answers signed status/control."""
+# QUOTA257: seconds between Field's sync rounds for a forwarded route (as protocol.SYNC_INTERVALS).
+SYNC_INTERVALS = (300, 600, 900, 1800, 3600)
+DEFAULT_SYNC_INTERVAL = 300
+
+
+def links_record(forward_routes, parity_route, sync_intervals=None):
+    """Base's links.json: routes forwarded to Field and the route that answers signed status/control.
+    QUOTA257: sync_intervals {route: seconds} for forwarded routes; 300 s is left out, and so is an empty map."""
     require(isinstance(forward_routes, (list, tuple, set)) and len(forward_routes) <= MAX_GATEWAYS, 'LINKS_INVALID')
     routes = sorted(set(forward_routes))
     require(len(routes) == len(list(forward_routes)) and all(isinstance(r, str) and re.fullmatch(ROUTE_RE, r) for r in routes), 'LINKS_INVALID')
     require(parity_route is None or parity_route in routes, 'PARITY_ROUTE_NOT_FORWARDED')
-    return {'schema_version': 1, 'forward_routes': routes, 'parity_route': parity_route}
+    record = {'schema_version': 1, 'forward_routes': routes, 'parity_route': parity_route}
+    require(sync_intervals is None or isinstance(sync_intervals, dict), 'LINKS_INVALID')
+    intervals = {}
+    for route, value in sorted((sync_intervals or {}).items()):
+        require(route in routes, 'SYNC_INTERVAL_ROUTE_NOT_FORWARDED')
+        require(type(value) is int and value in SYNC_INTERVALS, 'SYNC_INTERVAL_INVALID')
+        if value != DEFAULT_SYNC_INTERVAL:
+            intervals[route] = value
+    if intervals:
+        record['sync_intervals'] = intervals
+    return record
 
 
 def valid_links(record):
-    require(isinstance(record, dict) and set(record) == {'schema_version', 'forward_routes', 'parity_route'}
+    require(isinstance(record, dict) and set(record) - {'sync_intervals'} == {'schema_version', 'forward_routes', 'parity_route'}
             and record['schema_version'] == 1 and isinstance(record['forward_routes'], list), 'LINKS_INVALID')
-    result = links_record(record['forward_routes'], record['parity_route'])
+    result = links_record(record['forward_routes'], record['parity_route'], record.get('sync_intervals'))
     require(result == record, 'LINKS_INVALID')
     return result
 

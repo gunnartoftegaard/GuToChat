@@ -1,6 +1,6 @@
-# Installere GuToChat 2.5.3
+# Installere GuToChat 2.5.8
 
-Gjelder GuToChat 2.5.3 med driver 4. Har du preview-pakken (`gutochat-preview`) installert, følg [oppgraderingen](DRIFT_OG_OPPGRADERING.md) i stedet. Kjører maskinen den eldre driften fra hjemmemappen (`~/lorachat-v2`), følg [flyttingen fra den eldre driften](DRIFT_OG_OPPGRADERING.md#flytte-fra-den-eldre-driften).
+Gjelder GuToChat 2.5.8 med driver 4. Har du preview-pakken (`gutochat-preview`) installert, følg [oppgraderingen](DRIFT_OG_OPPGRADERING.md) i stedet. Kjører maskinen den eldre driften fra hjemmemappen (`~/lorachat-v2`), følg [flyttingen fra den eldre driften](DRIFT_OG_OPPGRADERING.md#flytte-fra-den-eldre-driften).
 
 Installasjonen er prøvd fra ny på Raspberry Pi 5 (4 GB) og Raspberry Pi 3 Model B+, med en annen bruker enn utvikleren og oppsettet laget med `admin.py setup` i Terminal.
 
@@ -15,7 +15,7 @@ Du trenger ingen Waveshare-, Meshtastic- eller RTL-SDR-enhet for å installere o
 Bruk bare pakker med kontrollsummer fra den samme utgivelsen. Åpne Terminal i mappen der den kontrollerte pakken ligger, og kjør:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat_2.5.3_all.deb
+sudo apt-get --no-remove install ./gutochat_2.5.8_all.deb
 ```
 
 Bruk filnavnet fra utgivelsen. Skriv ditt eget administratorpassord lokalt. Pakkebehandleren kan hente oppførte systemavhengigheter fra operativsystemets pakkekilder. Avbryt og undersøk hvis den foreslår uventet fjerning eller andre store endringer. Ikke kopier interne testhjelpere eller driftsdatabaser til en ny installasjon.
@@ -29,6 +29,17 @@ Bruk filnavnet fra utgivelsen. Skriv ditt eget administratorpassord lokalt. Pakk
 ```
 
 Velg Norsk eller English og Base eller Field. Velg «Installer nytt oppsett» / «Install new setup», kontroller rollen i dialogen og bekreft lokalt. Vent på «Handlingen er fullført» / «The operation is complete». Du må deretter lukke veiviseren selv. Gjenta for den andre rollen bare hvis du ønsker den.
+
+### Region (EU868 eller US915)
+
+Regionen velges i veiviseren når oppsettet installeres, og den gjelder for rollen. Velg samme region på Base og Field. Et oppsett uten valgt region, også alle oppsett fra før 2.5.8, er EU868.
+
+- **EU868** (Europa og Norge): det private radiosambandet bruker 868 MHz eller 433 MHz, og radioene kan registreres på 868 og 433. Grensen for sendetid er 1 %, og kvoteboksen på Base holder synkroniseringen innenfor den.
+- **US915** (USA): det private radiosambandet bruker 915 MHz (902–927 MHz), og radioene kan registreres på 915. GuToChat setter ingen fast grense for sendetid; kvoteboksen viser bare forbruket. En Meshtastic-radio på 915 må ha Meshtastic-regionen `US`.
+- **433 MHz i USA** er bare for radioamatører med lisens, og kryptert trafikk er ikke tillatt der (Part 97). Det private radiosambandet er kryptert og bør derfor ikke brukes på 433 MHz i USA. GuToChat godtar 433 i US915, men viser en advarsel.
+- 915 MHz er ikke prøvd med ekte radio ennå. Du har selv ansvaret for å følge reglene der radioene brukes.
+
+I Terminal: `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py setup base nb <bruker> --region US915`. Vis regionen med `admin.py region base`. Bytt senere med `admin.py region base US915`; kommandoen nekter hvis det private radiosambandet eller en registrert radio ligger utenfor den nye regionen, så endre dem først. En kopi av den forrige regionen lagres i `/var/lib/gutochat/broker/<rolle>/backups/`.
 
 Et eksisterende oppsett skal ikke overskrives med «Installer nytt oppsett». Bruk «Gjenoppta oppsett» etter en kontrollert oppgradering eller reinstallasjon. Se [oppgradering og avinstallasjon](DRIFT_OG_OPPGRADERING.md).
 
@@ -76,10 +87,10 @@ Automatisk X433-tilkobling etter omstart er fortsatt uavklart. Se [kjente begren
 
 MeshCore er en annen type LoRa-radio enn Meshtastic. GuToChat bruker fastvaren «Companion USB» over USB-kabel. Flash radioen og still inn frekvens, forhåndsinnstilling, navn og kanaler med MeshCores egne verktøy før du registrerer den. GuToChat endrer ingen innstillinger på radioen.
 
-Driverpakken er for arm64 og Python 3.13. Installer den før radioen registreres:
+Driverpakken er for arm64 og Python 3.13. På GitHub har filnavnet «.» der versjonen har «~»; innholdet er det samme. Installer den før radioen registreres:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat-meshcore-driver_2.3.25~gutochat20261226.1_arm64.deb
+sudo apt-get --no-remove install ./gutochat-meshcore-driver_2.3.25.gutochat20261226.1_arm64.deb
 ```
 
 Registrer radioen i veiviseren («GuToChat Radiomoduler») på samme måte som en Meshtastic-radio, men velg radiotypen «MeshCore (USB, Companion)». Kanalindeksen er kanalen GuToChat sender på når du skriver til alle; 0 er den offentlige kanalen «Public». I Terminal: `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py register-radio --kind meshcore_usb base <USB-ID> <rute-ID> <navn> 868 <API-port> <kanal>`. Velg radioen i «Oppsett og enheter» (kolonnen Type viser MeshCore) og bruk oppsettet.
@@ -103,7 +114,7 @@ Klargjør maskinen én gang. Pakken endrer ikke oppstartsoppsettet selv:
 Slå så på radioen for hver rolle:
 
 1. Lukk GuToChat-vinduet for rollen.
-2. Åpne «GuToChat Oppsett», velg rolle, og fyll inn frekvens, sendeeffekt og lufthastighet under «Privat radiosamband». Standard er 868 MHz, 13 dBm og 2400 bit/s. Base og Field må ha samme frekvens og lufthastighet.
+2. Åpne «GuToChat Oppsett», velg rolle, og fyll inn frekvens, sendeeffekt og lufthastighet under «Privat radiosamband». Frekvenslisten følger regionen. Standard er 868 MHz (915 MHz i US915), 13 dBm og 2400 bit/s. Base og Field må ha samme frekvens og lufthastighet.
 3. Velg «Slå på privat radio» og bekreft. Rollens tjenester stoppes og startes igjen. Base får adresse 1 og Field adresse 2.
 4. Åpne GuToChat og kontroller at Systemstatus viser radioen som tilkoblet.
 

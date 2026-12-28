@@ -22,7 +22,7 @@ KINDS = {
     'meshtastic_usb': {'section': 'meshtastic', 'capability': 'meshtastic_local_', 'file': 'mesh-', 'unit': 'mesh',
                        'tag': 'MT', 'prefixes': ('mesh',), 'name': 'Meshtastic', 'gateway': True},
     'meshcore_usb': {'section': 'meshcore', 'capability': 'meshcore_local_', 'file': 'mc-', 'unit': 'mc',
-                     'tag': 'MC', 'prefixes': ('meshcore', 'mc'), 'name': 'MeshCore', 'gateway': False},
+                     'tag': 'MC', 'prefixes': ('meshcore', 'mc'), 'name': 'MeshCore', 'gateway': True},  # MCSYNC S1
 }
 ADAPTER_KINDS = tuple(KINDS)
 SECTIONS = tuple(spec['section'] for spec in KINDS.values())
@@ -65,7 +65,7 @@ def validate_device(device):
     require(device['kind'] in ADAPTER_KINDS, 'ADAPTER_NOT_IMPLEMENTED')
     require(isinstance(device['route_key'], str) and re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}', device['route_key']) and device['route_key'] != 'waveshare', 'ROUTE_INVALID')
     require(isinstance(device['label'], str) and 0 < len(device['label'].strip()) <= 100 and all(ord(c) >= 32 for c in device['label']), 'LABEL_INVALID')
-    require(device['band'] in ('868', '433'), 'BAND_INVALID')
+    require(device['band'] in ('868', '433', '915'), 'BAND_INVALID')  # REGION258: 915 (R2 MeshCore, R3 Meshtastic)
     require(isinstance(device['usb_id'], str) and re.fullmatch(r'[a-zA-Z0-9_-]{1,64}', device['usb_id']), 'USB_ID_INVALID')
     require(type(device['api_port']) is int and 1024 <= device['api_port'] <= 65535, 'PORT_INVALID')
     require(type(device['channel_index']) is int and 0 <= device['channel_index'] <= 7, 'CHANNEL_INVALID')
@@ -115,10 +115,11 @@ def check_links(links, role, core, devices):
     require(role == 'base' and isinstance(links, dict) and set(links) == {'forward_routes', 'parity_route', 'field_address'}, 'LINKS_INVALID')
     routes = links['forward_routes']
     require(isinstance(routes, list) and routes and len(set(routes)) == len(routes) and set(routes) <= {d.get('route_key') for d in devices}, 'LINKS_INVALID')
-    # MESHCORE253: only Meshtastic radios forward to Field or carry parity until the MeshCore adapter can.
+    # MCSYNC S1: Meshtastic and MeshCore radios may forward to Field; only a Meshtastic radio carries parity.
     kinds = {d.get('route_key'): d.get('kind') for d in devices}
     require(all(KINDS.get(kinds[r], {}).get('gateway') is True for r in routes), 'LINKS_ROUTE_KIND_NOT_SUPPORTED')
     require(links['parity_route'] is None or links['parity_route'] in routes, 'LINKS_INVALID')
+    require(links['parity_route'] is None or kinds[links['parity_route']] == 'meshtastic_usb', 'LINKS_PARITY_KIND_NOT_SUPPORTED')
     require(type(links['field_address']) is int and 2 <= links['field_address'] <= 254, 'LINKS_INVALID')
     return links
 

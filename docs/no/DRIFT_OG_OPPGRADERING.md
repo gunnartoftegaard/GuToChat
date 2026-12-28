@@ -1,6 +1,6 @@
 # Drift, oppgradering og avinstallasjon
 
-Gjelder GuToChat 2.5.3. Ikke bruk prøvemaskinens private hjelpeskript som generelle installasjonsverktøy.
+Gjelder GuToChat 2.5.8. Ikke bruk prøvemaskinens private hjelpeskript som generelle installasjonsverktøy.
 
 ## Før oppgradering
 
@@ -13,7 +13,7 @@ Installer bare de verifiserte pakkene for den aktuelle utgivelsen. Kontroller at
 Fra 2.5.0 heter pakken `gutochat`. Den nye pakken erstatter `gutochat-preview`, så pakkebehandleren må få fjerne den gamle pakken. Kjør derfor kommandoen uten `--no-remove`, fra mappen med pakkene:
 
 ```bash
-sudo apt-get install ./gutochat_2.5.3_all.deb
+sudo apt-get install ./gutochat_2.5.8_all.deb
 ```
 
 Legg til `./gutochat-driver-r4.deb` bare hvis oppsettet bruker driveren og maskinen passer. Les oversikten før du godtar: den skal fjerne `gutochat-preview` og ikke noe annet. Avbryt og undersøk hvis den foreslår flere fjerninger.
@@ -32,7 +32,7 @@ Prøvd på Raspberry Pi 5 med ekte data (Base med én Meshtastic-radio, og Field
 
 ### Gå tilbake til preview-pakken
 
-Bare hvis du må nedgradere. Stopp først 2.5.3-oppsettene, flytt så tilbake:
+Bare hvis du må nedgradere. Stopp først 2.5.8-oppsettene, flytt så tilbake:
 
 ```bash
 sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py deactivate all
@@ -133,7 +133,7 @@ Fra 2.5.0 til en nyere `gutochat`-versjon, fra mappen med pakkene:
 sudo apt-get --no-remove install ./gutochat_<versjon>_all.deb
 ```
 
-For eksempel fra 2.5.2 til 2.5.3: `./gutochat_2.5.3_all.deb`. Oppgraderingen stopper oppsettene. Gjenoppta dem etterpå.
+For eksempel fra 2.5.7 til 2.5.8: `./gutochat_2.5.8_all.deb`. Oppgraderingen stopper oppsettene. Gjenoppta dem etterpå.
 
 ## Gjenoppta
 
@@ -170,7 +170,7 @@ Den fulle kopien inneholder private meldinger og posisjoner. Oppbevar den trygt.
 
 GuToChat legger ikke tilbake kopier av seg selv. Etter et ødelagt SD-kort:
 
-1. Installer pakken og sett opp rollen med samme bruker (`admin.py setup …`).
+1. Installer pakken og sett opp rollen med samme bruker og samme region (`admin.py setup … --region <region>`). Regionen står i `config/region.json` i kopien; finnes ikke filen, er regionen EU868.
 2. Stopp rollen: `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py deactivate base`.
 3. Pakk ut `data/` fra kopien til `/var/lib/gutochat/data/base/`, med den registrerte brukeren som eier og 0600 på filene. Bruk filene i `config/` bare som oppslag; registrer radioer, stasjon og sammenkobling på nytt med `admin.py`. Verdiene for `admin.py register-radio` (USB-ID, rute, navn, bånd, port og kanal) står i `config/registry.json` og `config/module_registration.json`. Legg aldri disse filene eller `config/installation.json` tilbake: de hører til det gamle kortet, og `admin.py` nekter da å starte rollen.
 4. Gjenoppta: `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py resume base`.

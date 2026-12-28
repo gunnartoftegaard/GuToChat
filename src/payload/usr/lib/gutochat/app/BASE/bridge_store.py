@@ -684,6 +684,15 @@ class BridgeStore:
                 created += 1
         return created
 
+    def current_message_sequence(self, route: str) -> int:
+        """MCSYNC255 S1a: the newest message sync sequence for ``route`` (0 = none)."""
+        with self._connection() as con:
+            row = con.execute(
+                "SELECT MAX(sequence) FROM message_events WHERE route = ?",
+                (route,),
+            ).fetchone()
+        return int(row[0]) if row is not None and row[0] is not None else 0
+
     def message_events_since(
         self, route: str, sequence: int, limit: int
     ) -> tuple[list[dict[str, Any]], bool]:

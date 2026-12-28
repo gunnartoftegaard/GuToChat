@@ -1,11 +1,19 @@
 """Passive per-interface reception evidence. No probes, payload storage or timers."""
 from __future__ import annotations
+import logging
 import threading
 import time
 import uuid
 from datetime import datetime, timezone
 
 FRESH_SECONDS = 300.0
+LOG = logging.getLogger("meshbridge")
+
+
+def is_corrupt_frame(exc):
+    """QUOTA257 b2: a FromRadio frame the protobuf parser cannot read (seen once at connect on a busy radio)."""
+    kind = type(exc)
+    return kind.__name__ == "DecodeError" and kind.__module__.startswith("google.protobuf")
 
 class ReceiveEvidence:
     def __init__(self, clock=time.monotonic):
@@ -41,7 +49,14 @@ def observed_interface_class(parent):
 
         def _handleFromRadio(self, data):
             # SDK/proxy validates the frame. Failed handlers do not attest success.
-            result = super()._handleFromRadio(data)
+            try:
+                result = super()._handleFromRadio(data)
+            except Exception as exc:
+                if not is_corrupt_frame(exc):
+                    raise
+                # QUOTA257 b2: the driver would drop it too, but with a traceback; one line instead.
+                LOG.warning("\u00d8delagt ramme fra radioen forkastet (%d byte)", len(data or b""))
+                return None
             if data:
                 self.receive_evidence.record()
             return result

@@ -3,8 +3,8 @@
 GuToChat har rollene Base og Field. Grunnprogrammet krever ingen radio; en
 radiomeldingsvei krever en valgt og konfigurert adapter.
 
-Dette er GuToChat 2.5.3. Den legger til MeshCore som ny radiotype ved siden av
-Meshtastic, og fra denne utgaven er lisensen GPLv3. Den kan flytte data
+Dette er GuToChat 2.5.8. Den legger til regionen US915 (915 MHz) ved siden av EU868
+(2.5.3 la til MeshCore og GPLv3-lisensen). Den kan flytte data
 fra den eldre driften i hjemmemappa; se [flyttingen](docs/no/DRIFT_OG_OPPGRADERING.md#flytte-fra-den-eldre-driften).
 2.5.0 var den første ordinære utgaven etter preview-rekken (siste var preview20). Pakken heter nå `gutochat` (før `gutochat-preview`),
 og innstillinger og data ligger i `/etc/gutochat` og `/var/lib/gutochat`.

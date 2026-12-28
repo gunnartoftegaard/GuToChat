@@ -271,3 +271,9 @@ def add_setup_tab(app):
     except Exception as error:
         import sys
         print(f"Clock box not shown: {type(error).__name__}: {error}", file=sys.stderr)
+    try:  # QUOTA257: «Synkroniser med Field» per radio within the airtime budget, under the device table
+        from sync_budget_ui import add_sync_section
+        add_sync_section(app.setup_panel, app)
+    except Exception as error:
+        import sys
+        print(f"Sync box not shown: {type(error).__name__}: {error}", file=sys.stderr)

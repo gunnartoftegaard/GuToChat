@@ -93,6 +93,9 @@ def message_uid(uid_prefix: str, *parts: Any) -> str:
     return f"{uid_prefix}-{digest[:24]}"
 
 
+make_uid = message_uid  # S3: send() has a keyword of the same name
+
+
 def split_channel_text(text: str) -> tuple[str, str]:
     """MeshCore channel text is «Name: message»; the name is the sender's own advert name."""
     head, sep, rest = text.partition(": ")
@@ -140,6 +143,9 @@ class MeshCoreAdapter:
         self.positions_more = False   # F6 b5: positions left for the next pass
         self.positions_next = 0.0
         self.counts.update(sent_channel=0, sent_direct=0, confirmed=0, not_confirmed=0, positions=0)
+        self.loop: asyncio.AbstractEventLoop | None = None  # MCSYNC S3: the gateway thread sends through this loop
+        self.gateway_done: list[tuple[str, bool, str, str, str]] = []  # S3: (request id, confirmed, status, ack code, uid)
+        self.on_gateway_settled: Callable[[str, bool, str, str], Any] | None = None
 
     # ------------------------------------------------------------------ messages
     def local_num(self) -> int:
@@ -259,7 +265,10 @@ class MeshCoreAdapter:
             raise ValueError("MESHCORE_TEXT_INVALID")
         return text
 
-    async def send(self, request: dict[str, Any]) -> dict[str, Any]:
+    async def send(self, request: dict[str, Any], *, message_uid: str | None = None, gateway_request_id: str = "",
+                   source_label: str | None = None) -> dict[str, Any]:
+        """The keyword arguments are only for the gateway (MCSYNC S3): the queued message keeps its own uid and
+        request id, so Base and Field see one message. The local API never passes them."""
         from meshcore import EventType
         destination = request.get("destination")
         channel = destination in (None, "", "^all", BROADCAST_NUM)
@@ -295,23 +304,24 @@ class MeshCoreAdapter:
         self.last_tx = time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(now))
         if channel:
             self.counts["sent_channel"] += 1
-            uid = message_uid(self.uid_prefix, "sent-channel", self.channel_index, stamp, text)
+            uid = message_uid or make_uid(self.uid_prefix, "sent-channel", self.channel_index, stamp, text)
             fields = dict(destination=BROADCAST_NUM, destination_label=self.network_name, status=f"Overlevert til {self.network_name}")
             code = ""
         else:
             self.counts["sent_direct"] += 1
-            uid = message_uid(self.uid_prefix, "sent-direct", key[:12], stamp, text)
+            uid = message_uid or make_uid(self.uid_prefix, "sent-direct", key[:12], stamp, text)
             fields = dict(destination=node_num(key), destination_label=str(contact.get("adv_name") or key[:12]), status="Venter på mottakernode")
             payload = result.payload if isinstance(result.payload, dict) else {}
             raw = payload.get("expected_ack", b"")
             code = raw.hex() if isinstance(raw, (bytes, bytearray)) else str(raw)
             wait = min(max(float(payload.get("suggested_timeout", 0) or 0) / 1000 * 1.5, ACK_MIN_SECONDS), ACK_MAX_SECONDS)
             if code:
-                self.pending[code] = {"uid": uid, "deadline": now + wait}
+                self.pending[code] = {"uid": uid, "deadline": now + wait, "request_id": gateway_request_id}
+        label = str(self.local.get("name", "")) if source_label is None else source_label
         await asyncio.get_running_loop().run_in_executor(None, lambda: self.store.add_meshtastic(
-            message_uid=uid, direction="sent", source=self.local_num(), source_label=str(self.local.get("name", "")),
+            message_uid=uid, direction="sent", source=self.local_num(), source_label=label,
             text=text, packet_rssi=None, snr=None, channel=self.channel_index, network=self.network_name,
-            route=self.route_key, **fields))
+            route=self.route_key, gateway_request_id=gateway_request_id, **fields))
         return {"ok": True, "message_uid": uid, "packet_id": code or uid, "ack_expected": bool(code)}
 
     async def advert(self, request: dict[str, Any]) -> dict[str, Any]:
@@ -337,6 +347,8 @@ class MeshCoreAdapter:
             item = self.pending.pop(code, None)
             if item is not None:
                 done.append((item["uid"], "Bekreftet av mottakernode")); self.counts["confirmed"] += 1
+                if item.get("request_id"):
+                    self.gateway_done.append((item["request_id"], True, "Bekreftet av mottakernode", code, item["uid"]))
         self.acks.clear()
         now = self.clock()
         for code, item in list(self.pending.items()):
@@ -344,10 +356,26 @@ class MeshCoreAdapter:
                 del self.pending[code]
                 done.append((item["uid"], "Ikke bekreftet: " + (reason or "ingen kvittering fra mottakernoden")))
                 self.counts["not_confirmed"] += 1
+                if item.get("request_id"):
+                    self.gateway_done.append((item["request_id"], False, reason or "ingen kvittering fra mottakernoden", code, item["uid"]))
         return done
 
     async def store_settled(self, reason: str | None = None) -> None:
-        for uid, status in self.settle(reason):
+        settled = self.settle(reason)
+        gateway, self.gateway_done = self.gateway_done, []
+        hook = self.on_gateway_settled
+        if hook is not None and gateway:
+            # S3: the gateway completes its queue entry (which also stores the message status) and tells Field.
+            handled = {uid for *_, uid in gateway}
+            settled = [(uid, status) for uid, status in settled if uid not in handled]
+            for request_id, ok, status, code, _uid in gateway:
+                try:
+                    await asyncio.get_running_loop().run_in_executor(
+                        None, lambda r=request_id, o=ok, s=status, c=code: hook(r, o, s, c))
+                except Exception as exc:
+                    self.last_error = f"{type(exc).__name__}: {exc}"
+                    LOG.warning("Base-kø kunne ikke oppdateres: %s", self.last_error)
+        for uid, status in settled:
             try:
                 await asyncio.get_running_loop().run_in_executor(
                     None, lambda u=uid, s=status: self.store.update_message_status(u, s, route=self.route_key))
@@ -529,6 +557,7 @@ class MeshCoreAdapter:
                 pass
 
     async def run(self, stop: asyncio.Event) -> None:
+        self.loop = asyncio.get_running_loop()
         server = await asyncio.start_server(self.handle_api, self.api_host, self.api_port)
         try:
             while not stop.is_set():
@@ -559,13 +588,26 @@ def main(config: dict[str, Any], identity_check: Callable[[], Any]) -> int:
         return await MeshCore.create_serial(port, 115200, default_timeout=8)
 
     adapter = MeshCoreAdapter(config, store, connect, identity_check, positions=positions)
+    gateway = None
+    if config.get("role") == "base" and config["meshcore"].get("structured_gateway") is True:
+        # MCSYNC S1: this route is a gateway; answer Field's IREQ/NREQ over the private LoRa link.
+        from meshcore_gateway import MeshCoreGateway
+        from node_catalog import NodeCatalog
+        gateway = MeshCoreGateway(config, store, NodeCatalog(Path(config["database"])), adapter)
+        adapter.on_gateway_settled = gateway.settled  # S3: ACK or no ACK for a message Field sent via Base
 
     async def runner() -> None:
         stop = asyncio.Event()
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(sig, stop.set)
-        await adapter.run(stop)
+        if gateway is not None:
+            gateway.start()
+        try:
+            await adapter.run(stop)
+        finally:
+            if gateway is not None:
+                gateway.stop()
 
     asyncio.run(runner())
     return 0

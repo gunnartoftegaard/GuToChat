@@ -32,6 +32,7 @@ PROFILE_CAPABILITIES = frozenset(
         "private_lora",
         "meshtastic_local_868",
         "meshtastic_local_433",
+        "meshtastic_local_915",  # REGION258 R3
         "meshtastic_gateway_descriptors",
         "gnss",
         "gui",
@@ -53,6 +54,7 @@ ROLE_CAPABILITY_POLICY = {
             "private_lora",
             "meshtastic_local_868",
             "meshtastic_local_433",
+            "meshtastic_local_915",  # REGION258 R3
             "meshtastic_gateway_descriptors",
             "gnss",
             "gui",

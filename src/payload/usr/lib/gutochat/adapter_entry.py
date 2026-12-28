@@ -19,6 +19,8 @@ if mc_path.exists():
     for name in ('meshcore_adapter.py','adapter_bootstrap.py','usb_inventory.py'):protected(CODE/name)
     protected(CODE/'app'/role.upper()/'bridge_store.py')
     protected(CODE/'app'/role.upper()/'position_store.py')  # MESHCORE253 F5: map positions
+    for name in ('protocol.py','node_catalog.py'):protected(CODE/'app'/role.upper()/name)  # MCSYNC S1: answers to Field
+    protected(CODE/'meshcore_gateway.py')
     cfg=protected_read(mc_path,os.geteuid(),os.getegid())
     def mc_identity_check():
         _,observed=observe_path(cfg['meshcore']['serial_port'])

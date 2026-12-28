@@ -65,7 +65,7 @@ PENDING_LOCK_WARN_LIMIT = 6
 
 LOG = logging.getLogger("meshbridge")
 BROADCAST_NUM = 0xFFFFFFFF
-APP_VERSION = "2.5.3"
+APP_VERSION = "2.5.8"
 
 
 ObservedSerialInterface = observed_interface_class(meshtastic.serial_interface.SerialInterface)

@@ -15,7 +15,7 @@ TEXT={
   missing='Det finnes ikke et fullstendig registrert oppsett for denne rollen. Installer nytt, eller få et ufullstendig oppsett undersøkt.',
   locked='En annen oppsettsjobb kjører. Vent til den er ferdig og prøv igjen.',
   changed='Oppsettet har endringer som må undersøkes før tjenestene kan startes eller stoppes.',
-  os='GuToChat 2.5.3 kan installeres på Ubuntu 24.04 og Raspberry Pi med 64-bits Debian 13. Andre systemer er ikke godkjent.',
+  os='GuToChat 2.5.8 kan installeres på Ubuntu 24.04 og Raspberry Pi med 64-bits Debian 13. Andre systemer er ikke godkjent.',
   dependencies='Nødvendige programpakker mangler. Installer GuToChat-pakken via systemets pakkebehandler.',
   start='Oppstarten ble ikke bekreftet. Bruk Gjenoppta etter at årsaken er undersøkt.'),
  'en':dict(title='GuToChat – core setup',language='Language',role='Choose a role',
@@ -31,7 +31,7 @@ TEXT={
   missing='No complete registered setup exists for this role. Install a new setup, or have an incomplete setup reviewed.',
   locked='Another setup job is running. Wait for it to finish and try again.',
   changed='The setup has changes that need review before services can be started or stopped.',
-  os='GuToChat 2.5.3 can be installed on Ubuntu 24.04 and Raspberry Pi with 64-bit Debian 13. Other systems are not approved.',
+  os='GuToChat 2.5.8 can be installed on Ubuntu 24.04 and Raspberry Pi with 64-bit Debian 13. Other systems are not approved.',
   dependencies='Required packages are missing. Install the GuToChat package using the system package manager.',
   start='Startup was not confirmed. Use Resume after the cause has been investigated.')}
 
@@ -69,6 +69,18 @@ TEXT['en'].update(
   radio_libs='The serial and GPIO packages are missing. Install python3-serial and python3-rpi-lgpio.',
   radio_values='Invalid value. Frequency 850–930 or 410–493 MHz, power 10/13/17/22 dBm, air speed 1200–62500.',
   radio_restored='The radio could not be started. The previous setup has been put back and started. Data is retained.')
+# REGION258 R4: the region is chosen at installation; the private link's frequencies follow it.
+TEXT['nb'].update(region='Region (velges ved installasjon)',
+  region_help='EU868: Europa og Norge. Privat radiosamband på 868 eller 433 MHz, grense 1 % sendetid. US915: USA. Privat radiosamband på 915 MHz, ingen fast grense. Du har selv ansvaret for å følge reglene der radioene brukes.',
+  amateur='433 MHz krever radioamatørlisens i USA, og kryptert trafikk er ikke tillatt der (Part 97). Du har selv ansvaret for å følge reglene.',
+  radio_region='Frekvensen er ikke tillatt i regionen for denne rollen. Velg en frekvens fra listen.')
+TEXT['en'].update(region='Region (chosen at installation)',
+  region_help='EU868: Europe and Norway. Private radio link on 868 or 433 MHz, 1 % airtime limit. US915: USA. Private radio link on 915 MHz, no fixed limit. You are responsible for following the rules where the radios are used.',
+  amateur='433 MHz requires an amateur radio licence in the USA, and encrypted traffic is not allowed there (Part 97). You are responsible for following the rules.',
+  radio_region='The frequency is not allowed in the region of this role. Choose a frequency from the list.')
+REGIONS=('EU868','US915')
+REGION_FREQUENCIES={'EU868':('868','433'),'US915':('915','433')}
+AMATEUR_WARNING='AMATEUR_LICENSE_REQUIRED_NO_ENCRYPTION'
 RADIO_POWERS=(10,13,17,22)
 RADIO_AIR_SPEEDS=(1200,2400,4800,9600,19200,38400,62500)
 
@@ -82,12 +94,13 @@ def radio_command(role,on,frequency=868,power=13,air_speed=2400):
         raise ValueError('RADIO_VALUE_INVALID')
     return args+['on','--frequency',str(frequency),'--power',str(power),'--air-speed',str(air_speed)]
 
-def command(action,role,language,username):
+def command(action,role,language,username,region=None):
     if action not in ('install','resume','deactivate') or role not in ('base','field') or language not in TEXT:
         raise ValueError('INVALID_SELECTION')
     if not isinstance(username,str) or not re.fullmatch(r'[a-z_][a-z0-9_-]{0,31}',username):raise ValueError('INVALID_ACCOUNT')
+    if region is not None and (region not in REGIONS or action!='install'):raise ValueError('INVALID_SELECTION')  # REGION258 R4
     args=['/usr/bin/pkexec','/usr/bin/python3','-I',CODE+'/admin.py']
-    return args+(['setup',role,language,username] if action=='install' else [action,role])
+    return args+(['setup',role,language,username]+(['--region',region] if region else []) if action=='install' else [action,role])
 
 def outcome(code,stdout,language):
     words=TEXT[language]
@@ -98,7 +111,7 @@ def outcome(code,stdout,language):
     if code==0 and isinstance(result,dict):
         if result.get('state')=='INSTALLED':return True,words['success']
         radio={'PRIVATE_RADIO_ON':'radio_on_done','PRIVATE_RADIO_OFF':'radio_off_done','UNCHANGED':'radio_unchanged'}
-        if result.get('state') in radio:return True,words[radio[result['state']]]
+        if result.get('state') in radio:return True,words[radio[result['state']]]+(' '+words['amateur'] if result.get('warning')==AMATEUR_WARNING else '')
         roles=result.get('roles')
         if isinstance(roles,list) and len(roles)==1 and isinstance(roles[0],dict) and roles[0].get('state') in ('DEACTIVATED','NOT_CONFIGURED'):
             return True,words['success']
@@ -108,7 +121,7 @@ def outcome(code,stdout,language):
             'BROKER_READY_TIMEOUT':'start','CORE_HEALTH_CHECK_FAILED':'start','SERVICE_NOT_ACTIVE':'start',
             'PRIVATE_RADIO_REQUIRES_RASPBERRY_PI':'radio_pi','RADIO_SERIAL_PORT_MISSING':'radio_uart','RADIO_SERIAL_PORT_NOT_FOUND':'radio_uart',
             'RADIO_SERIAL_CONSOLE_ACTIVE':'radio_console','RADIO_GROUP_MISSING':'radio_gpio','RADIO_GPIO_MISSING':'radio_gpio',
-            'RADIO_DEPENDENCIES_MISSING':'radio_libs','RADIO_VALUE_INVALID':'radio_values','RADIO_FREQUENCY_INVALID':'radio_values',
+            'RADIO_DEPENDENCIES_MISSING':'radio_libs','RADIO_VALUE_INVALID':'radio_values','RADIO_FREQUENCY_INVALID':'radio_values','RADIO_FREQUENCY_NOT_IN_REGION':'radio_region',
             'RADIO_POWER_INVALID':'radio_values','RADIO_AIR_SPEED_INVALID':'radio_values','RADIO_SERIAL_PORT_INVALID':'radio_values',
             'PRIVATE_RADIO_CHANGE_FAILED_RESTORED':'radio_restored','PRIVATE_RADIO_CHANGE_FAILED_RESTORE_NOT_STARTED':'start'}
     if isinstance(reason,str) and reason in lookup:return False,words[lookup[reason]]

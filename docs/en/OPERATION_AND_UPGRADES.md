@@ -1,6 +1,6 @@
 # Operation, upgrades and removal
 
-Applies to GuToChat 2.5.3. Private test-machine helper scripts are not general installation tools.
+Applies to GuToChat 2.5.8. Private test-machine helper scripts are not general installation tools.
 
 ## Before upgrading
 
@@ -13,7 +13,7 @@ Install only verified packages for the intended release. Check that package inst
 From 2.5.0 the package is named `gutochat`. The new package replaces `gutochat-preview`, so the package manager must be allowed to remove the old package. Run the command without `--no-remove`, from the directory containing the packages:
 
 ```bash
-sudo apt-get install ./gutochat_2.5.3_all.deb
+sudo apt-get install ./gutochat_2.5.8_all.deb
 ```
 
 Add `./gutochat-driver-r4.deb` only when the setup uses the driver and the machine is compatible. Read the summary before accepting: it should remove `gutochat-preview` and nothing else. Cancel and investigate if it proposes other removals.
@@ -32,7 +32,7 @@ Tested on a Raspberry Pi 5 with real data (Base with one Meshtastic radio, and F
 
 ### Going back to the preview package
 
-Only if you must downgrade. First stop the 2.5.3 setups, then move back:
+Only if you must downgrade. First stop the 2.5.8 setups, then move back:
 
 ```bash
 sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py deactivate all
@@ -133,7 +133,7 @@ From 2.5.0 to a newer `gutochat` version, from the directory containing the pack
 sudo apt-get --no-remove install ./gutochat_<version>_all.deb
 ```
 
-For example from 2.5.2 to 2.5.3: `./gutochat_2.5.3_all.deb`. The upgrade stops the setups. Resume them afterwards.
+For example from 2.5.7 to 2.5.8: `./gutochat_2.5.8_all.deb`. The upgrade stops the setups. Resume them afterwards.
 
 ## Resume
 
@@ -170,7 +170,7 @@ The full backup contains private messages and positions. Keep it safe.
 
 GuToChat never restores a backup by itself. After a broken SD card:
 
-1. Install the package and set up the role with the same user (`admin.py setup …`).
+1. Install the package and set up the role with the same user and the same region (`admin.py setup … --region <region>`). The region is in `config/region.json` in the copy; without that file the region is EU868.
 2. Stop the role: `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py deactivate base`.
 3. Unpack `data/` from the backup to `/var/lib/gutochat/data/base/`, owned by the registered user with mode 0600. Use the files in `config/` for reference only; register radios, station and pairing again with `admin.py`. The values for `admin.py register-radio` (USB id, route, label, band, port and channel) are in `config/registry.json` and `config/module_registration.json`. Never put these files or `config/installation.json` back: they belong to the old card, and `admin.py` then refuses to start the role.
 4. Resume: `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py resume base`.

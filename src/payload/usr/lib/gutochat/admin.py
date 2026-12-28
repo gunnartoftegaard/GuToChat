@@ -37,6 +37,12 @@ def protected(path, directory=False):
     if directory and not path.is_dir():raise RuntimeError('DIRECTORY_REQUIRED')
     return path
 
+def role_region(cfgdir):
+    """REGION258: the role's region profile name (EU868 when region.json is missing)."""
+    import region as R
+    try:return R.read(cfgdir,protected)
+    except ValueError as error:raise RuntimeError(str(error)) from None
+
 def write_new(path, raw, mode=0o600):
     protected(path.parent,True)
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,mode)
@@ -245,6 +251,9 @@ def private_radio(role,on,settings,layout,preflight=radio_preflight,now=None):
     except ValueError:raise RuntimeError('CORE_CONFIGURATION_REVIEW_REQUIRED') from None
     try:wanted=layout.radio(**settings) if on else None
     except (TypeError,ValueError) as error:raise RuntimeError(str(error) if isinstance(error,ValueError) else 'RADIO_VALUE_INVALID') from None
+    import region as R;name=role_region(cfgdir)  # REGION258
+    if wanted is not None and not R.private_frequency_allowed(name,wanted['frequency']):raise RuntimeError('RADIO_FREQUENCY_NOT_IN_REGION')
+    warning=R.private_frequency_warning(name,wanted['frequency']) if wanted is not None else None
     if wanted==current:return {'role':role,'state':'UNCHANGED','private_radio':'ON' if on else 'OFF'}
     if wanted is not None:preflight(wanted['serial_port'])
     from links_admin import read_links
@@ -275,7 +284,7 @@ def private_radio(role,on,settings,layout,preflight=radio_preflight,now=None):
         try:activate(role,layout);outcome='PRIVATE_RADIO_CHANGE_FAILED_RESTORED'
         except Exception:outcome='PRIVATE_RADIO_CHANGE_FAILED_RESTORE_NOT_STARTED'
         raise RuntimeError(outcome) from None
-    return dict(result,state='PRIVATE_RADIO_ON' if on else 'PRIVATE_RADIO_OFF',backup=str(backup))
+    return dict(result,state='PRIVATE_RADIO_ON' if on else 'PRIVATE_RADIO_OFF',backup=str(backup),**({'warning':warning} if warning else {}))
 
 def station(role,values,layout,now=None):
     """Save the station and call sign ("Stasjon og kallesignal") for a registered role. Only config.json changes
@@ -334,7 +343,7 @@ def autostart(role,on,layout):
     elif not on and present:flag.unlink()
     return {'role':role,'state':'AUTOSTART_ON' if on else 'AUTOSTART_OFF','changed':present!=on}
 
-def setup(role,language,username,layout):
+def setup(role,language,username,layout,region=None):
     import grp,pwd
     account=pwd.getpwnam(username);group=grp.getgrgid(account.pw_gid)
     s=layout.selection(role,language,account.pw_name,group.gr_name,account.pw_uid,account.pw_gid)
@@ -362,6 +371,8 @@ def setup(role,language,username,layout):
     write_new(cfgdir/'config.json',layout.encoded(layout.configuration(s,port)),0o640)
     os.chown(cfgdir/'config.json',0,s['gid'])
     write_new(cfgdir/'registry.json',layout.encoded(layout.registry(s)))
+    if region is not None:
+        import region as R;write_new(cfgdir/R.FILE,R.encoded(region),0o644)  # REGION258: missing = EU868
     contents=layout.units(s)
     manifest={'schema_version':1,'selection':s,'units':{name:hashlib.sha256(raw).hexdigest() for name,raw in contents.items()}}
     write_new(cfgdir/'installation.json',layout.encoded(manifest))
@@ -372,19 +383,55 @@ def setup(role,language,username,layout):
                 'legacy_running':legacy,'next':f"sudo /usr/bin/python3 -I {layout.CODE}/admin.py legacy {role} off {shlex.quote(account.pw_dir)}"}
     return activate(role,layout)
 
+def default_frequency(role,layout):
+    """REGION258: the private-radio frequency (whole MHz) used when --frequency is not given."""
+    import region as R
+    return R.profile(role_region(layout.CONFIG/role))['default_private_mhz']
+
+def region_cmd(role,name,layout,now=None):
+    """REGION258: show the role's region profile, or change it when the private radio and every registered
+    radio fit the new one. Only region.json changes (copy kept in the broker backups); nothing is restarted."""
+    import region as R
+    cfgdir=layout.CONFIG/role
+    if not (cfgdir/'installation.json').exists():raise RuntimeError('REGISTRATION_MISSING')
+    protected(cfgdir/'installation.json')
+    current=role_region(cfgdir)
+    try:radio=layout.radio_from(json.loads(protected(cfgdir/'config.json').read_bytes()))
+    except ValueError:raise RuntimeError('CORE_CONFIGURATION_REVIEW_REQUIRED') from None
+    bands=[]
+    if (cfgdir/'module_registration.json').exists():
+        modules=json.loads(protected(cfgdir/'module_registration.json').read_bytes())
+        bands=sorted({str(d.get('band')) for d in modules.get('devices',[]) if isinstance(d,dict)})
+    def show(region,state,**extra):
+        p=R.profile(region)
+        return dict({'role':role,'region':region,'state':state,'limit_percent':p['limit_percent'],'bands':list(p['bands']),
+                     'private_frequency_mhz':None if radio is None else radio['frequency']+0.125,'radio_bands':bands},**extra)
+    if name is None or name==current:return show(current,'REGION_SHOWN' if name is None else 'UNCHANGED')
+    if radio is not None and not R.private_frequency_allowed(name,radio['frequency']):raise RuntimeError('REGION_PRIVATE_FREQUENCY_MISMATCH')
+    if any(not R.band_allowed(name,band) for band in bands):raise RuntimeError('REGION_RADIO_BAND_MISMATCH')
+    path=cfgdir/R.FILE
+    stamp=time.strftime('%Y%m%dT%H%M%SZ',time.gmtime(time.time() if now is None else now))
+    backup=layout.STATE/'broker'/role/'backups'/('region-'+stamp)
+    os.mkdir(backup,0o700)
+    if path.exists() or path.is_symlink():write_new(backup/R.FILE,protected(path).read_bytes())
+    replace_file(path,R.encoded(name),0o644,0)
+    warnings=[w for w in ([R.private_frequency_warning(name,radio['frequency'])] if radio else [])+[R.band_warning(name,b) for b in bands] if w]
+    return show(name,'REGION_CHANGED',previous=current,backup=str(backup),**({'warning':warnings[0]} if warnings else {}))
+
 def main():
     if os.geteuid()!=0:raise RuntimeError('ADMINISTRATOR_REQUIRED')
     code=protected(pathlib.Path(__file__).absolute()).parent
     if code!=pathlib.Path('/usr/lib/gutochat'):raise RuntimeError('PACKAGE_ENTRY_REQUIRED')
     for filename in ('adopt.py','layout.py','dependency_probe.py','module_lifecycle.py','adapter_manifest.py','links.py','links_admin.py','map_pub.py','map_pub_admin.py','backup.py','aprs_is.py','aprs_is_admin.py','sdr_usb.py'):protected(code/filename)
+    protected(code/'region.py')  # REGION258
     sys.path.insert(0,str(code))
     import layout
     parser=argparse.ArgumentParser()
     sub=parser.add_subparsers(dest='action',required=True)
-    p=sub.add_parser('setup');p.add_argument('role',choices=('base','field'));p.add_argument('language',choices=('nb','en'));p.add_argument('username')
+    p=sub.add_parser('setup');p.add_argument('role',choices=('base','field'));p.add_argument('language',choices=('nb','en'));p.add_argument('username');p.add_argument('--region',choices=('EU868','US915'))
     p=sub.add_parser('deactivate');p.add_argument('role',choices=('base','field','all'))
     p=sub.add_parser('resume');p.add_argument('role',choices=('base','field'))
-    p=sub.add_parser('private-radio');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('on','off'));p.add_argument('--serial-port',choices=layout.RADIO_SERIAL_PORTS);p.add_argument('--frequency',type=int,default=868);p.add_argument('--power',type=int,default=13);p.add_argument('--air-speed',type=int,default=2400)
+    p=sub.add_parser('private-radio');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('on','off'));p.add_argument('--serial-port',choices=layout.RADIO_SERIAL_PORTS);p.add_argument('--frequency',type=int,default=None);p.add_argument('--power',type=int,default=13);p.add_argument('--air-speed',type=int,default=2400)
     p=sub.add_parser('station');p.add_argument('role',choices=('base','field'));p.add_argument('--callsign',required=True)
     for name in ('--igate-ssid','--server','--login'):p.add_argument(name)
     p.add_argument('--port',type=int)
@@ -393,9 +440,11 @@ def main():
     p=sub.add_parser('clock-set');p.add_argument('--epoch',type=int,required=True)
     p=sub.add_parser('gps-clock');p.add_argument('role',choices=('base',));p.add_argument('--tracker',action='append',default=[]);p.add_argument('--off',action='store_true')
     p=sub.add_parser('unregister-radio');p.add_argument('role',choices=('base','field'));p.add_argument('route')
-    p=sub.add_parser('register-radio');p.add_argument('--kind',choices=('meshtastic_usb','meshcore_usb'),default='meshtastic_usb');p.add_argument('role',choices=('base','field'));p.add_argument('usb_id');p.add_argument('route');p.add_argument('label');p.add_argument('band',choices=('433','868'));p.add_argument('port',type=int);p.add_argument('channel',type=int)
+    p=sub.add_parser('register-radio');p.add_argument('--kind',choices=('meshtastic_usb','meshcore_usb'),default='meshtastic_usb');p.add_argument('role',choices=('base','field'));p.add_argument('usb_id');p.add_argument('route');p.add_argument('label');p.add_argument('band',choices=('433','868','915'));p.add_argument('port',type=int);p.add_argument('channel',type=int)
     p=sub.add_parser('pair');p.add_argument('role',choices=('base','field'));p.add_argument('how',choices=('new','join','import','off'));p.add_argument('source',nargs='?');p.add_argument('control_id',nargs='?');p.add_argument('status_id',nargs='?')
-    p=sub.add_parser('gateway');p.add_argument('role',choices=('base','field'));p.add_argument('route');p.add_argument('state',choices=('on','off'));p.add_argument('--label')
+    p=sub.add_parser('gateway');p.add_argument('role',choices=('base','field'));p.add_argument('route');p.add_argument('state',choices=('on','off'));p.add_argument('--label');p.add_argument('--interval',type=int)
+    p=sub.add_parser('airtime');p.add_argument('role',choices=('base',))  # QUOTA257: read-only estimate
+    p=sub.add_parser('region');p.add_argument('role',choices=('base','field'));p.add_argument('name',nargs='?',choices=('EU868','US915'))  # REGION258
     p=sub.add_parser('parity');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('on','off'));p.add_argument('--route')
     p=sub.add_parser('aprs-is');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('on','off'));p.add_argument('login',nargs='?')
     p=sub.add_parser('sdr');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('on','off'))
@@ -408,7 +457,7 @@ def main():
     p.add_argument('--new-login',action='store_true')
     args=parser.parse_args()
     with job_lock():
-        if args.action=='setup':result=setup(args.role,args.language,args.username,layout)
+        if args.action=='setup':result=setup(args.role,args.language,args.username,layout,args.region)
         elif args.action=='resume':
             import adopt
             if adopt.legacy_running(systemctl):raise RuntimeError('LEGACY_RUNNING_RUN_LEGACY_OFF_FIRST')  # FIX251
@@ -416,7 +465,7 @@ def main():
         elif args.action=='private-radio':
             settings=None
             if args.state=='on':
-                settings={'serial_port':args.serial_port or default_serial_port(layout),'frequency':args.frequency,'power':args.power,'air_speed':args.air_speed}
+                settings={'serial_port':args.serial_port or default_serial_port(layout),'frequency':args.frequency if args.frequency is not None else default_frequency(args.role,layout),'power':args.power,'air_speed':args.air_speed}
             result=private_radio(args.role,args.state=='on',settings,layout)
         elif args.action=='station':
             own={'base':('igate_ssid','server','port','latitude','longitude','radius_km'),'field':('login',)}[args.role]
@@ -442,7 +491,11 @@ def main():
         elif args.action=='gateway':
             from links_admin import gateway
             if args.role=='base' and args.label is not None:raise RuntimeError('LABEL_ONLY_ON_FIELD')
-            result=gateway(args.role,args.route,args.state=='on',args.label,layout,protected=protected,replace_file=replace_file,write_new=write_new,deactivate=deactivate,activate=activate)
+            result=gateway(args.role,args.route,args.state=='on',args.label,layout,protected=protected,replace_file=replace_file,write_new=write_new,deactivate=deactivate,activate=activate,interval=args.interval)
+        elif args.action=='airtime':
+            from links_admin import airtime
+            result=airtime(args.role,layout,protected=protected)
+        elif args.action=='region':result=region_cmd(args.role,args.name,layout)  # REGION258
         elif args.action=='parity':
             from links_admin import parity
             result=parity(args.role,args.state=='on',args.route,layout,protected=protected,replace_file=replace_file,write_new=write_new,deactivate=deactivate,activate=activate)
@@ -484,7 +537,11 @@ def main():
         elif args.action=='register-radio':
             for name in ('module_commission.py','module_install.py','module_change.py','protected_module_store.py','usb_inventory.py','driver_probe.py'):protected(code/name)
             from module_commission import register
+            import region as R;name=role_region(layout.CONFIG/args.role)  # REGION258
+            if not R.band_allowed(name,args.band):raise RuntimeError('BAND_NOT_IN_REGION')
             result=register(args.role,args.usb_id,args.route,args.label,args.band,args.port,args.channel,layout,args.kind)
+            warning=R.band_warning(name,args.band)
+            if warning and isinstance(result,dict):result=dict(result,warning=warning)
         else:result={'roles':[deactivate(role,layout) for role in (('base','field') if args.role=='all' else (args.role,))]}
     print(json.dumps(result))
 

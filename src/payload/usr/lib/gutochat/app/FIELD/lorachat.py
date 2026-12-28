@@ -130,6 +130,7 @@ from protocol import (
     canonical_meshtastic_id,
     destination_to_num,
     encode_info_request,
+    SYNC_INTERVALS,
     encode_aprs_history_request,
     encode_base_status_request,
     encode_base_control_request,
@@ -145,7 +146,7 @@ from protocol import (
     control_transport_policy,
 )
 
-APP_VERSION = "2.5.3"
+APP_VERSION = "2.5.8"
 APP_DISPLAY_VERSION = "2.5"
 OFFLINE_MAP_RESIZE_DEBOUNCE_MS = 120
 MESH_TEXT_LIMIT = 220
@@ -193,11 +194,26 @@ def _status_auth_for(instance: Any) -> StatusAuthenticator:
     return StatusAuthenticator(None)
 
 
+def private_mhz(config: Any) -> int:
+    """REGION258 R4: the private link's whole-MHz setting from the config (868 when not set or invalid)."""
+    value = config.get("frequency", 868) if isinstance(config, dict) else 868
+    return value if type(value) is int and (850 <= value <= 930 or 410 <= value <= 493) else 868
+
+
+def with_private_mhz(text: Any, mhz: int) -> Any:
+    """REGION258 R4: the texts name 868,125 MHz (the default); show the private link's own frequency instead."""
+    if mhz == 868 or not isinstance(text, str):
+        return text
+    return (text.replace("868,125 MHz", f"{mhz},125 MHz").replace("868.125 MHz", f"{mhz}.125 MHz")
+            .replace("Waveshare 868", f"Waveshare {mhz}"))
+
+
 def _text_for(instance: Any, key: str, **values: object) -> str:
     """Translate presentation text for real and lightweight test app objects."""
     data = getattr(instance, "__dict__", {})
     language = data.get("ui_language", "nb") if isinstance(data, dict) else "nb"
-    return translate(key, str(language), **values)
+    mhz = data.get("private_mhz", 868) if isinstance(data, dict) else 868
+    return with_private_mhz(translate(key, str(language), **values), mhz)
 
 
 class ApiClient:
@@ -234,6 +250,7 @@ class LoRaChatApp(tk.Tk):
         self.config = config
         self.setup_coordinator = setup_coordinator
         self.private_radio_enabled = private_radio_enabled(config)
+        self.private_mhz = private_mhz(config)  # REGION258 R4
         self.node_name = str(config["node_name"])
         self.station_name = str(config.get("station_name") or self.node_name)
         self.station_callsign = str(config.get("station_callsign", "")).strip()
@@ -297,6 +314,8 @@ class LoRaChatApp(tk.Tk):
         self.offline_map_last_canvas_size: tuple[int, int] | None = None
         self.offline_map_last_tile: Any | None = None
         self.offline_map_manual_viewport = False
+        # 2.5.4: set when the operator types in the center/zoom fields; automatic centering then leaves them alone.
+        self.offline_map_viewport_edited = False
         # PRE-A3-A2.4-B: session-only read-only MBTiles operator selection.
         self.operator_map_selected_key = AUTO_MAP_KEY
         self.operator_map_inventory: list[OperatorMapEntry] = []
@@ -371,10 +390,26 @@ class LoRaChatApp(tk.Tk):
             and config.get("position_sync_skip_unchanged") is True
         )
         self.position_unchanged_hint: dict[str, dict[str, int]] = {}
+        # MCSYNC255 S1a: one «nothing new» marker for every step.  On by default
+        # in 2.5.5; it also turns on the SYNCLEAN position skip (flag A).  NM is
+        # only sent to a Base whose INFO says 2.5.5 or newer.
+        self.sync_skip_unchanged = (
+            self.position_sync_compact
+            and config.get("sync_skip_unchanged", True) is True
+        )
+        if self.sync_skip_unchanged:
+            self.position_sync_skip_unchanged = True
+        self.message_unchanged_hint: dict[str, tuple[int, float]] = {}
         self.node_stale_hours = float(config.get("node_stale_hours", 24.0))
         self.gateway_status_stale_seconds = float(
             config.get("gateway_status_stale_seconds", 600.0)
         )
+        # QUOTA257: info and identity at most this often per route; rounds follow Base's interval.
+        self.gateway_info_interval = max(
+            300.0, float(config.get("gateway_info_interval_seconds", 1800.0))
+        )
+        self.route_last_round: dict[tuple[str, str], float] = {}
+        self.route_last_info: dict[str, float] = {}
         self.sync_lock_seconds = max(60.0, float(config.get("sync_lock_seconds", 180.0)))
         # 2.5.0: page size Base uses for latest positions; a full page means ask again at once.
         self.position_sync_batch_size = max(1, min(int(config.get("position_sync_batch_size", config.get("position_history_sync_batch_size", config.get("message_sync_batch_size", 10)))), 50))
@@ -810,9 +845,9 @@ class LoRaChatApp(tk.Tk):
     def _load_networks(self) -> None:
         waveshare = {
             "key": "waveshare",
-            "label": "Privat Waveshare 868",
+            "label": with_private_mhz("Privat Waveshare 868", self.__dict__.get("private_mhz", 868)),
             "kind": "waveshare",
-            "frequency": "868,125 MHz",
+            "frequency": with_private_mhz("868,125 MHz", self.__dict__.get("private_mhz", 868)),
         }
         allowed, required = network_capability_allowed(self.config, "waveshare", waveshare)
         if self.private_radio_enabled and allowed:
@@ -1994,25 +2029,31 @@ class LoRaChatApp(tk.Tk):
         ttk.Label(viewport_controls, text=self._t("offline_map.latitude")).grid(
             row=0, column=2, sticky="w"
         )
-        ttk.Entry(
+        offline_lat_entry = ttk.Entry(
             viewport_controls, width=12, textvariable=self.offline_map_lat_var
-        ).grid(row=0, column=3, sticky="w", padx=(6, 12))
+        )
+        offline_lat_entry.grid(row=0, column=3, sticky="w", padx=(6, 12))
         ttk.Label(viewport_controls, text=self._t("offline_map.longitude")).grid(
             row=0, column=4, sticky="w"
         )
-        ttk.Entry(
+        offline_lon_entry = ttk.Entry(
             viewport_controls, width=12, textvariable=self.offline_map_lon_var
-        ).grid(row=0, column=5, sticky="w", padx=(6, 12))
+        )
+        offline_lon_entry.grid(row=0, column=5, sticky="w", padx=(6, 12))
         ttk.Label(viewport_controls, text=self._t("offline_map.zoom")).grid(
             row=0, column=6, sticky="w"
         )
-        ttk.Spinbox(
+        offline_zoom_spin = ttk.Spinbox(
             viewport_controls,
             from_=0,
             to=18,
             width=5,
             textvariable=self.offline_map_zoom_var,
-        ).grid(row=0, column=7, sticky="w", padx=(6, 12))
+        )
+        offline_zoom_spin.grid(row=0, column=7, sticky="w", padx=(6, 12))
+        for widget in (offline_lat_entry, offline_lon_entry, offline_zoom_spin):
+            for sequence in ("<Key>", "<<Paste>>", "<<Cut>>", "<<Increment>>", "<<Decrement>>"):
+                widget.bind(sequence, self._offline_viewport_field_edited, add="+")
         ttk.Button(
             viewport_controls,
             text=self._t("offline_map.center_data"),
@@ -2937,8 +2978,8 @@ class LoRaChatApp(tk.Tk):
         if hasattr(self,"online_map_tree"):self._refresh_online_map_rows()
     def _offline_viewport_values(self) -> tuple[float, float, int]:
         """Return validated operator-entered local viewport values."""
-        latitude = float(self.offline_map_lat_var.get().strip())
-        longitude = float(self.offline_map_lon_var.get().strip())
+        latitude = float(self.offline_map_lat_var.get().strip().replace(",", "."))
+        longitude = float(self.offline_map_lon_var.get().strip().replace(",", "."))
         zoom_text = self.offline_map_zoom_var.get().strip()
         if not zoom_text or any(char in zoom_text for char in ".eE"):
             raise ValueError("Zoom må være et heltall mellom 0 og 18")
@@ -2971,10 +3012,15 @@ class LoRaChatApp(tk.Tk):
             longitude = sum(float(row["longitude"]) for row in rows) / len(rows)
             self.offline_map_lat_var.set(f"{latitude:.3f}")
             self.offline_map_lon_var.set(f"{longitude:.3f}")
+            self.offline_map_viewport_edited = False
             self.offline_map_manual_viewport = True
             self._start_map_refresh(force=True)
         except Exception as exc:
             self.offline_map_status_var.set(self._t("map.status.error", error=exc))
+
+    def _offline_viewport_field_edited(self, _event: Any = None) -> None:
+        """The operator changes center or zoom: automatic centering must not overwrite the fields."""
+        self.offline_map_viewport_edited = True
 
     def _refresh_offline_map_from_viewport(self) -> None:
         """Refresh local presentation for the explicit MBTiles center/zoom only."""
@@ -3014,7 +3060,7 @@ class LoRaChatApp(tk.Tk):
                         self.offline_map_last_tile=load_default_raster_tile(
                             self.offline_map_status.path,metadata
                         )
-                    if self.offline_map_last_tile is not None:
+                    if self.offline_map_last_tile is not None and not getattr(self,"offline_map_viewport_edited",False):
                         center_latitude=sum(float(row["latitude"]) for row in rows)/len(rows)
                         center_longitude=sum(float(row["longitude"]) for row in rows)/len(rows)
                         self.offline_map_lat_var.set(f"{center_latitude:.3f}")
@@ -6372,7 +6418,13 @@ class LoRaChatApp(tk.Tk):
             label = self._t("messages.recipient.all_waveshare") if network_key == "waveshare" else self._t("messages.recipient.all_channel0")
             self.current_recipient_items = [{"label": label, "destination": "broadcast"}]
         else:
-            for node in self._sorted_nodes(network_key, for_recipients=True):
+            nodes = self._sorted_nodes(network_key, for_recipients=True)
+            if self._is_meshcore_gateway(self.networks.get(network_key, {})):
+                # MCSYNC256 b2: not Base's own MeshCore radio, and one row per contact
+                own = dict(self.gateway_status.get(network_key) or {}).get("local_id", "")
+                nodes = meshcore_view.recipient_nodes(  # b5: favourites first
+                    nodes, own, favorite=lambda node: self._node_is_favorite(network_key, node))
+            for node in nodes:
                 if (
                     hasattr(self, "favorite_only_var")
                     and self.favorite_only_var.get()
@@ -6454,6 +6506,29 @@ class LoRaChatApp(tk.Tk):
         code = meshcore_view.reason_code(error)
         return self._t("meshcore.reason." + code) if code else str(error)
 
+    def _is_meshcore_gateway(self, network: dict[str, Any]) -> bool:
+        """MCSYNC S4: a MeshCore radio on Base (route mc868, mc433, ...), used via Base."""
+        return network.get("kind") == "mesh_gateway" and meshcore_view.is_gateway_route(network.get("key", ""))
+
+    def _gateway_text_usage(self, network: dict[str, Any], text: str) -> tuple[int, int]:
+        if self._is_meshcore_gateway(network):
+            return meshcore_view.gateway_text_usage(
+                self.gateway_status.get(network["key"], {}), text, self._message_type_code() != "direct")
+        return self._meshtastic_text_usage(text)
+
+    def _validate_gateway_text(self, network: dict[str, Any], text: str) -> int:
+        if not self._is_meshcore_gateway(network):
+            return self._validate_meshtastic_text(text)
+        used, limit = self._gateway_text_usage(network, text)
+        if used > limit:
+            raise ValueError(self._t("messages.meshcore_too_long", used=used, limit=limit, network=network["label"]))
+        return used
+
+    def _meshcore_words(self, code: str) -> str:
+        key = "meshcore.reason." + code
+        words = self._t(key)
+        return "" if words == key else words
+
     def _validate_meshtastic_text(self, text: str) -> int:
         used, limit = self._meshtastic_text_usage(text)
         if used > limit:
@@ -6500,7 +6575,8 @@ class LoRaChatApp(tk.Tk):
                 recipient = self._t("messages.route.waiting_base")
             route = (
                 self._t(
-                    "messages.route.mesh_via_base",
+                    "messages.route.mesh_via_base_meshcore" if self._is_meshcore_gateway(network)
+                    else "messages.route.mesh_via_base",
                     station=self._station_display_name(),
                     network=network["label"],
                     recipient=recipient,
@@ -6532,11 +6608,12 @@ class LoRaChatApp(tk.Tk):
                 remaining = limit - used
             else:
                 destination = self._gateway_compose_destination()
-                used_text, limit = self._meshtastic_text_usage(text)
+                used_text, limit = self._gateway_text_usage(network, text)
                 remaining = limit - used_text
                 if destination is None:
                     detail = self._t(
-                        "messages.counter.waiting_base", used=used_text, limit=limit
+                        "messages.counter.waiting_base_meshcore" if self._is_meshcore_gateway(network)
+                        else "messages.counter.waiting_base", used=used_text, limit=limit
                     )
                 else:
                     frame = encode_send(
@@ -6556,7 +6633,8 @@ class LoRaChatApp(tk.Tk):
                     used = frame_bytes(frame)
                     radio_bytes = sum(frame_bytes(item) for item in frames)
                     detail = self._t(
-                        "messages.counter.gateway",
+                        "messages.counter.gateway_meshcore" if self._is_meshcore_gateway(network)
+                        else "messages.counter.gateway",
                         used=used,
                         frames=len(frames),
                         max_fragments=self.max_fragments,
@@ -6711,7 +6789,7 @@ class LoRaChatApp(tk.Tk):
                 destination = self._gateway_compose_destination()
                 if destination is None:
                     raise ValueError(self._t("messages.error.waiting_base_recipient"))
-                self._validate_meshtastic_text(text)
+                self._validate_gateway_text(network, text)
                 request_id = uuid.uuid4().hex[:12]
                 command = encode_send(
                     request_id,
@@ -6765,7 +6843,10 @@ class LoRaChatApp(tk.Tk):
             return True
         try:
             age = time.time() - datetime.fromisoformat(last_seen).timestamp()
-            return age > self.gateway_status_stale_seconds
+            # QUOTA257: a route synced every 15 min is not stale after 10 min.
+            interval = status.get("sync_interval")
+            interval = interval if type(interval) is int and interval in SYNC_INTERVALS else 300
+            return age > max(self.gateway_status_stale_seconds, 2.0 * interval + 60.0)
         except Exception:
             return True
 
@@ -6975,7 +7056,14 @@ class LoRaChatApp(tk.Tk):
                         "started": now,
                     }
                     self._send_gateway_frame(
-                        network, encode_info_request(request_id, route)
+                        network,
+                        encode_info_request(
+                            request_id,
+                            route,
+                            interval=self._base_version_at_least(  # QUOTA257
+                                route, self.MIN_SYNC_INTERVAL_VERSION
+                            ),
+                        ),
                     )
                     return
                 if kind == "nodes":
@@ -7007,6 +7095,7 @@ class LoRaChatApp(tk.Tk):
                     skip_unchanged = getattr(self, "position_sync_skip_unchanged", False)
                     if skip_unchanged:
                         self.position_unchanged_hint.pop(route, None)
+                    all_cursors = skip_unchanged and self._base_sends_all_cursors(route)
                     self._send_gateway_frame(
                         network,
                         encode_node_request(
@@ -7014,6 +7103,7 @@ class LoRaChatApp(tk.Tk):
                             route,
                             self.catalog.remote_revision(route),
                             cursors=skip_unchanged,
+                            all_cursors=all_cursors,
                         ),
                     )
                     return
@@ -7022,6 +7112,8 @@ class LoRaChatApp(tk.Tk):
                 if kind == "position_history" and self._sync_step_unchanged(
                     kind, route
                 ):
+                    continue
+                if kind == "aprs" and self._sync_step_unchanged(kind, route):
                     continue
                 if kind == "positions":
                     request_id = uuid.uuid4().hex[:12]
@@ -7162,11 +7254,95 @@ class LoRaChatApp(tk.Tk):
         try:
             if kind == "positions":
                 local = self.position_store.remote_revision(route)
+            elif kind == "aprs":
+                # MCSYNC255 S1a: never skip the first (bootstrap) APRS round.
+                if self.aprs_replica_store is None:
+                    return False
+                local = int(self.aprs_replica_store.remote_cursor())
+                if local <= 0:
+                    return False
             else:
                 local = self.position_store.history_sync_cursor(route)
         except Exception:
             return False
         return remote <= int(local)
+
+    MIN_SYNC_INTERVAL_VERSION = (2, 5, 7)
+    ROUTE_DUE_SLACK = 30.0
+
+    def _base_version_at_least(self, route: str, wanted: tuple[int, int, int]) -> bool:
+        """QUOTA257: True when Base's latest INFO for the route says ``wanted`` or newer."""
+        status = getattr(self, "gateway_status", {}).get(route) or {}
+        parts = str(status.get("version", "")).strip().split(".")
+        try:
+            version = tuple(int(part) for part in parts[:3])
+        except ValueError:
+            return False
+        return len(version) == 3 and version >= wanted
+
+    def _route_sync_interval(self, route: str) -> float:
+        """QUOTA257: seconds between rounds for the route, as Base gave it; 300 s without one."""
+        status = getattr(self, "gateway_status", {}).get(route) or {}
+        value = status.get("sync_interval")
+        return float(value) if type(value) is int and value in SYNC_INTERVALS else 300.0
+
+    def _route_due(self, kind: str, route: str, now: float) -> bool:
+        last = getattr(self, "route_last_round", {}).get((kind, route))
+        return last is None or now - last >= self._route_sync_interval(route) - self.ROUTE_DUE_SLACK
+
+    def _mark_route_round(self, kind: str, route: str, now: float) -> None:
+        if not isinstance(self.__dict__.get("route_last_round"), dict):
+            self.route_last_round = {}
+        self.route_last_round[(kind, route)] = now
+
+    def _info_due(self, route: str, now: float) -> bool:
+        """QUOTA257: info (version, interval, identity) is asked when unknown, when a 2.5.7 Base has not
+        given an interval yet, and otherwise every gateway_info_interval (never more often than rounds)."""
+        status = getattr(self, "gateway_status", {}).get(route) or {}
+        if not status.get("version"):
+            return True
+        if self._base_version_at_least(route, self.MIN_SYNC_INTERVAL_VERSION) and "sync_interval" not in status:
+            return True
+        last = getattr(self, "route_last_info", {}).get(route)
+        if last is None:
+            return True
+        wait = max(float(getattr(self, "gateway_info_interval", 1800.0)), self._route_sync_interval(route))
+        return now - last >= wait - self.ROUTE_DUE_SLACK
+
+    MIN_ALL_CURSORS_VERSION = (2, 5, 5)
+
+    def _base_sends_all_cursors(self, route: str) -> bool:
+        """MCSYNC255 S1a: True when Base's latest INFO says it understands NM."""
+        if not getattr(self, "sync_skip_unchanged", False):
+            return False
+        status = getattr(self, "gateway_status", {}).get(route) or {}
+        parts = str(status.get("version", "")).strip().split(".")
+        try:
+            version = tuple(int(part) for part in parts[:3])
+        except ValueError:
+            return False
+        return len(version) == 3 and version >= self.MIN_ALL_CURSORS_VERSION
+
+    def _message_sync_unchanged(self, route: str, now: float) -> bool:
+        """MCSYNC255 S1a: True when this period's ND said Base has no newer
+        message than Field.  The hint is used once and only while fresh, so
+        MR runs as before when ND did not arrive."""
+        if not getattr(self, "sync_skip_unchanged", False):
+            return False
+        hints = getattr(self, "message_unchanged_hint", None)
+        if not isinstance(hints, dict):
+            return False
+        hint = hints.pop(route, None)
+        if hint is None:
+            return False
+        remote, seen = hint
+        if now - float(seen) > float(self.message_sync_interval) + 60.0:
+            return False
+        try:
+            local = int(self.message_store.message_sync_cursor(route))
+        except Exception:
+            return False
+        return int(remote) <= local
 
     def _apply_history_point_to_latest(
         self, route: str, payload: dict[str, Any]
@@ -7489,6 +7665,27 @@ class LoRaChatApp(tk.Tk):
                             "positions": int(control["position_revision"]),
                             "position_history": int(control["history_sequence"]),
                         }
+                        # MCSYNC255 S1a: message and APRS sequences from NM.
+                        if "message_sequence" in control and getattr(
+                            self, "sync_skip_unchanged", False
+                        ):
+                            if control.get("aprs_sequence") is not None:
+                                self.position_unchanged_hint[route]["aprs"] = int(
+                                    control["aprs_sequence"]
+                                )
+                            remote_messages = int(control["message_sequence"])
+                            self.message_unchanged_hint[route] = (
+                                remote_messages, time.monotonic()
+                            )
+                            try:
+                                newer = remote_messages > int(
+                                    self.message_store.message_sync_cursor(route)
+                                )
+                            except Exception:
+                                newer = False
+                            if newer:
+                                self.message_unchanged_hint.pop(route, None)
+                                self.request_message_sync(route)
                 self._mark_node_sync_control(route, control)
                 revision = int(control.get("revision", 0))
                 if revision:
@@ -7518,6 +7715,11 @@ class LoRaChatApp(tk.Tk):
                         "error": "",
                     }
                 )
+                # QUOTA257: Base's interval for the route; a Base older than 2.5.7 has none.
+                if control.get("sync_interval") in SYNC_INTERVALS:
+                    status["sync_interval"] = int(control["sync_interval"])
+                elif not self._base_version_at_least(route, self.MIN_SYNC_INTERVAL_VERSION):
+                    status.pop("sync_interval", None)
                 self.catalog.save_gateway_status(route, status)
             elif command == "GWIDENT":
                 self._mark_node_sync_control(route, control)
@@ -7965,6 +8167,8 @@ class LoRaChatApp(tk.Tk):
                 if command == "SEND" and row.get("direction") == "sent":
                     req = str(control["request_id"])
                     direct = str(control.get("destination")) not in {"^all", "4294967295"}
+                    meshcore = meshcore_view.is_gateway_route(str(control.get("route", "")))  # MCSYNC S4
+                    handed = "Overlevert til MeshCore-radio" if meshcore else "Overlevert til Meshtastic-radio"
                     if req in self.gateway_errors:
                         status = f"Gatewayfeil: {self.gateway_errors[req]}"
                     elif req in self.gateway_deliveries:
@@ -7977,7 +8181,7 @@ class LoRaChatApp(tk.Tk):
                         status = (
                             "Venter på mottakernode"
                             if direct
-                            else "Overlevert til Meshtastic-radio"
+                            else handed
                         )
                     elif req in self.gateway_queue_status:
                         queued = self.gateway_queue_status[req]
@@ -7989,7 +8193,7 @@ class LoRaChatApp(tk.Tk):
                             "retry_wait": "Base-kø venter på nytt forsøk",
                             "sending": "Base sender meldingen",
                             "waiting_ack": "Venter på mottakernode",
-                            "sent": "Overlevert til Meshtastic-radio",
+                            "sent": handed,
                             "delivered": "Bekreftet av mottakernode",
                             "failed": "Ikke levert fra Base-kø",
                         }
@@ -8009,6 +8213,8 @@ class LoRaChatApp(tk.Tk):
                         status = "Base-stasjonen mottok kommandoen"
                     else:
                         status = str(row.get("status", "Lagt i utboks"))
+                    if meshcore:
+                        status = meshcore_view.explain(status, self._meshcore_words)
                     result.append(
                         {
                             **row,
@@ -8139,7 +8345,8 @@ class LoRaChatApp(tk.Tk):
         if route in networks:
             return route
         network_name = str(row.get("network") or "Waveshare")
-        if network_name in {"Waveshare", "Privat Waveshare 868"}:
+        if network_name in {"Waveshare", "Privat Waveshare 868",
+                            with_private_mhz("Privat Waveshare 868", self.__dict__.get("private_mhz", 868))}:  # REGION258 R4
             return "waveshare"
         for key, network in networks.items():
             if str(network.get("label")) == network_name:
@@ -8547,6 +8754,8 @@ class LoRaChatApp(tk.Tk):
             network = self.networks[key]
             if network["kind"] != "mesh_gateway":
                 continue
+            if not force and not self._route_due("nodes", key, now):
+                continue  # QUOTA257: this route's interval from Base has not passed yet
             active = self.node_sync_active.get(key)
             if (
                 active
@@ -8560,15 +8769,21 @@ class LoRaChatApp(tk.Tk):
                 skipped.append(str(network["label"]))
                 continue
             try:
+                ask_info = force or self._info_due(key, now)  # QUOTA257
                 self.node_sync_active[key] = {
                     "node_request": "",
                     "info_request": "",
                     "node_done": False,
-                    "info_done": False,
-                    "identity_done": False,
+                    "info_done": not ask_info,
+                    "identity_done": not ask_info,
                     "started": now,
                 }
-                self._queue_sync_operation("info", key)
+                if ask_info:
+                    self._queue_sync_operation("info", key)
+                    if not isinstance(self.__dict__.get("route_last_info"), dict):
+                        self.route_last_info = {}
+                    self.route_last_info[key] = now
+                self._mark_route_round("nodes", key, now)
                 self._queue_sync_operation("nodes", key)
                 if getattr(self, "position_sync_latest_from_history", False):
                     self._queue_sync_operation("position_history", key)
@@ -8667,6 +8882,8 @@ class LoRaChatApp(tk.Tk):
             return
         now = time.monotonic()
         self._expire_sync_locks(now)
+        if not force and self._message_sync_unchanged(route, now):
+            return
         active = self.message_sync_active.get(route)
         if (
             active and now - active[1] < self.sync_lock_seconds
@@ -8675,11 +8892,15 @@ class LoRaChatApp(tk.Tk):
         self._queue_sync_operation("messages", route)
         self._start_next_sync_operation()
 
-    def request_all_messages(self) -> None:
+    def request_all_messages(self, *, force: bool = False) -> None:
+        now = time.monotonic()
         for key in self.network_order:
             if self.networks[key].get("kind") == "mesh_gateway":
+                if not force and not self._route_due("messages", key, now):
+                    continue  # QUOTA257
                 self.request_message_sync(key)
-        self.last_message_sync_request = time.monotonic()
+                self._mark_route_round("messages", key, now)
+        self.last_message_sync_request = now
 
     def _refresh_node_tree(self) -> None:
         try:

@@ -20,6 +20,22 @@ TEXT={
  'en':{'title':'Install radio module','help':'Connect one spare radio at a time with a suitable antenna. Close GuToChat Base and Field before registration. The radio is registered disabled; select and activate it later in Setup and devices. Radio settings are not changed. Radios with the same USB serial number are known by their USB port: keep them in the same port.','scan':'Find USB radios','usb':'USB device','role':'Setup','kind':'Radio type','band':'Radio frequency band','route':'Route ID','label':'Name','port':'Local API port','channel':'Channel index','apply':'Register radio','confirm':'Register this radio disabled for {role}?','done':'The radio is registered, but not activated. Open GuToChat and select it in Setup and devices.','failed':'Registration is not complete. Reason: {reason}','busy':'Waiting for administrator confirmation and checks …','empty':'No new USB radios found.','close':'Close','registered':'Registered radios','none':'No radios are registered for this setup.','remove':'Remove selected radio','remove_confirm':'Remove the radio “{route}” from {role}? Deselect it in Setup and devices first. The radio itself is not changed.','removed':'The radio is removed.','remove_failed':'The radio is not removed. Reason: {reason}','pick':'Select a registered radio in the list first.','usb_port':'USB port','usb_id':'USB ID'}}
 
 
+# REGION258 R4: the bands follow the role's region (region.json); 433 in US915 needs an amateur licence.
+TEXT['nb']['amateur']='433 MHz krever radioamatørlisens i USA, og kryptert trafikk er ikke tillatt der (Part 97). Du har selv ansvaret for å følge reglene.'
+TEXT['en']['amateur']='433 MHz requires an amateur radio licence in the USA, and encrypted traffic is not allowed there (Part 97). You are responsible for following the rules.'
+AMATEUR_WARNING='AMATEUR_LICENSE_REQUIRED_NO_ENCRYPTION'
+
+def bands_for(role,root=CONFIG):
+    """REGION258 R4: (region name, bands) for the role; EU868 when region.json is missing or unreadable."""
+    import region
+    try:name=region.read(pathlib.Path(root)/role)
+    except (OSError,ValueError):name=region.DEFAULT
+    return name,region.profile(name)['bands']
+
+def band_warning(region_name,band):
+    import region
+    return region.band_warning(region_name,band)
+
 def registered(role,root=CONFIG):
     """Radios registered for the role, from the adapter files (0640, the user's group). Unreadable files are skipped."""
     found=[]
@@ -40,7 +56,7 @@ def registered(role,root=CONFIG):
 def suggest(radios,band,kind='meshtastic_usb'):
     """A free route ID (mesh<band>, mesh<band>b, ...) and the next free API port."""
     routes={r['route'] for r in radios}
-    base=('mc' if kind=='meshcore_usb' else 'mesh')+(band if band in ('433','868') else '')  # MESHCORE253 F6 b4: mc<band> for MeshCore
+    base=('mc' if kind=='meshcore_usb' else 'mesh')+(band if band in ('433','868','915') else '')  # MESHCORE253 F6 b4: mc<band> for MeshCore; REGION258 R2: 915
     route=base
     for letter in 'bcdefghijklmnop':
         if route not in routes:break
@@ -71,12 +87,13 @@ if __name__=='__main__':
             ttk.Label(frame,text=self.words['help'],wraplength=650).grid(row=0,column=0,columnspan=2,sticky='w',pady=10)
             self.values={};self.controls=[]
             kinds=tuple(KINDS[k][self.lang] for k in KINDS)
-            for row,(name,default,choices) in enumerate([('role','base',('base','field')),('kind',kinds[0],kinds),('usb','',()),('band','',('433','868')),('route','',None),('label','',None),('port',str(FIRST_PORT),None),('channel','0',None)],1):
+            for row,(name,default,choices) in enumerate([('role','base',('base','field')),('kind',kinds[0],kinds),('usb','',()),('band','',('433','868','915')),('route','',None),('label','',None),('port',str(FIRST_PORT),None),('channel','0',None)],1):
                 value=tk.StringVar(self,value=default);self.values[name]=value
                 ttk.Label(frame,text=self.words[name]).grid(row=row,column=0,sticky='w',padx=(0,12),pady=4)
                 control=ttk.Combobox(frame,textvariable=value,values=choices,state='readonly') if choices is not None else ttk.Entry(frame,textvariable=value)
                 control.grid(row=row,column=1,sticky='ew');self.controls.append(control)
                 if name=='usb':self.usb_box=control
+                if name=='band':self.band_box=control  # REGION258 R4
             self.values['role'].trace_add('write',lambda *a:self.scan())
             self.values['band'].trace_add('write',lambda *a:self.fill())
             self.values['kind'].trace_add('write',lambda *a:self.fill())  # MESHCORE253 F6 b4
@@ -90,6 +107,7 @@ if __name__=='__main__':
             self.table.grid(row=11,column=0,columnspan=2,sticky='ew')
             remove=ttk.Button(frame,text=self.words['remove'],command=self.remove);remove.grid(row=12,column=0,sticky='w',pady=6);self.controls.append(remove)
             self.status=tk.StringVar(self);ttk.Label(frame,textvariable=self.status,wraplength=650).grid(row=13,column=0,columnspan=2,sticky='w')
+            self.warning=tk.StringVar(self);ttk.Label(frame,textvariable=self.warning,wraplength=650,foreground='#a40000').grid(row=14,column=0,columnspan=2,sticky='w')  # REGION258 R4
             self.scan()
         def close(self):
             if not self.active:self.destroy()
@@ -100,7 +118,10 @@ if __name__=='__main__':
             name='MeshCore' if kind=='meshcore_usb' else 'Meshtastic'
             if not self.values['label'].get().strip() or self.values['label'].get().split(' ')[0] in ('Meshtastic','MeshCore'):
                 self.values['label'].set((name+' '+self.values['band'].get()).strip())
+            self.warning.set(self.words['amateur'] if band_warning(getattr(self,'region','EU868'),self.values['band'].get()) else '')  # REGION258 R4
         def scan(self):
+            self.region,bands=bands_for(self.values['role'].get());self.band_box.configure(values=bands)  # REGION258 R4
+            if self.values['band'].get() not in bands:self.values['band'].set('')
             self.radios=registered(self.values['role'].get())
             self.table.delete(*self.table.get_children())
             for r in self.radios:self.table.insert('','end',iid=r['route'],values=(r['route'],r['label'],r['port'],pathlib.PurePosixPath(r['serial_port']).name))
@@ -129,6 +150,7 @@ if __name__=='__main__':
                 for control in self.controls[:4]:control.configure(state='readonly')
                 ok=code==0 and record.get('state') in ok_state
                 self.status.set(ok_text if ok else fail_text.format(reason=record.get('reason',record.get('state','AUTHENTICATION_FAILED_OR_CANCELLED'))))
+                if ok and record.get('warning')==AMATEUR_WARNING:self.status.set(ok_text+' '+self.words['amateur'])  # REGION258 R4
                 if ok:
                     message=self.status.get();self.scan();self.status.set(message)
             self.after(150,poll)

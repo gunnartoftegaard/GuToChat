@@ -4,17 +4,27 @@ sys.dont_write_bytecode=True
 CODE=pathlib.Path('/usr/lib/gutochat')
 if os.geteuid()==0:raise SystemExit('USE_ORDINARY_DESKTOP_ACCOUNT')
 sys.path.insert(0,str(CODE))
-from setup_model import TEXT,command,outcome,radio_command,RADIO_POWERS,RADIO_AIR_SPEEDS
+from setup_model import TEXT,command,outcome,radio_command,RADIO_POWERS,RADIO_AIR_SPEEDS,REGIONS,REGION_FREQUENCIES
 import clock_step_guard
 import dialog_guard
 import tkinter as tk
 from tkinter import ttk,messagebox
+
+def installed_region(root=pathlib.Path('/etc/gutochat')):
+    """REGION258 R4: the region of an existing setup (Base first); EU868 when none is set or it cannot be read."""
+    import region
+    for role in ('base','field'):
+        try:
+            if (root/role/region.FILE).exists():return region.read(root/role)
+        except (OSError,ValueError):pass
+    return region.DEFAULT
 
 class Wizard(tk.Tk):
     def __init__(self):
         super().__init__();clock_step_guard.install(self);dialog_guard.install(self)
         self.language=tk.StringVar(self,value='nb');self.role=tk.StringVar(self,value='base')
         self.frequency=tk.StringVar(self,value='868');self.power=tk.StringVar(self,value='13');self.air_speed=tk.StringVar(self,value='2400')
+        self.region=tk.StringVar(self,value=installed_region());self.frequency.set(REGION_FREQUENCIES[self.region.get()][0])  # REGION258 R4
         self.active=False;self.results=queue.Queue();self.controls=[]
         self.frame=ttk.Frame(self,padding=22);self.frame.pack(fill='both',expand=True)
         self.protocol('WM_DELETE_WINDOW',self.close);self.resizable(False,False);self.render()
@@ -31,6 +41,11 @@ class Wizard(tk.Tk):
         for role in ('base','field'):
             control=ttk.Radiobutton(self.frame,text=role.capitalize(),value=role,variable=self.role)
             control.pack(anchor='w');self.controls.append(control)
+        ttk.Label(self.frame,text=words['region']).pack(anchor='w',pady=(16,0))  # REGION258 R4
+        for name in REGIONS:
+            control=ttk.Radiobutton(self.frame,text=name,value=name,variable=self.region,command=self.region_changed)
+            control.pack(anchor='w');self.controls.append(control)
+        ttk.Label(self.frame,text=words['region_help'],wraplength=640).pack(anchor='w')
         for key in ('scope','help'):
             ttk.Label(self.frame,text=words[key],wraplength=640).pack(anchor='w',pady=(16,0))
         bar=ttk.Frame(self.frame);bar.pack(fill='x',pady=(20,14))
@@ -39,7 +54,7 @@ class Wizard(tk.Tk):
             control.pack(side='left',padx=(0,8));self.controls.append(control)
         box=ttk.LabelFrame(self.frame,text=words['radio_title'],padding=10);box.pack(fill='x',pady=(0,14))
         ttk.Label(box,text=words['radio_help'],wraplength=620).grid(row=0,column=0,columnspan=4,sticky='w',pady=(0,8))
-        for column,(key,variable,values,state) in enumerate([('frequency',self.frequency,('868','433'),'normal'),
+        for column,(key,variable,values,state) in enumerate([('frequency',self.frequency,REGION_FREQUENCIES[self.region.get()],'normal'),
                 ('power',self.power,tuple(str(v) for v in RADIO_POWERS),'readonly'),
                 ('air_speed',self.air_speed,tuple(str(v) for v in RADIO_AIR_SPEEDS),'readonly')]):
             ttk.Label(box,text=words[key]).grid(row=1,column=column,sticky='w',padx=(0,12))
@@ -53,13 +68,17 @@ class Wizard(tk.Tk):
         ttk.Label(self.frame,textvariable=self.status,wraplength=640).pack(anchor='w')
         control=ttk.Button(self.frame,text=words['close'],command=self.close)
         control.pack(anchor='e',pady=(14,0));self.controls.append(control)
+    def region_changed(self):
+        """REGION258 R4: the frequency list follows the region; a frequency outside it is replaced."""
+        if self.frequency.get() not in REGION_FREQUENCIES[self.region.get()]:self.frequency.set(REGION_FREQUENCIES[self.region.get()][0])
+        self.render()
     def close(self):
         if not self.active:self.destroy()
     def run_action(self,action):
         if self.active:return
         language=self.language.get();role=self.role.get();words=TEXT[language]
         if not messagebox.askokcancel(words['title'],words['confirm'].format(action=words[action],role=role.capitalize()),parent=self):return
-        self.execute(command(action,role,language,pwd.getpwuid(os.getuid()).pw_name),language)
+        self.execute(command(action,role,language,pwd.getpwuid(os.getuid()).pw_name,self.region.get() if action=='install' else None),language)
     def run_radio(self,on):
         if self.active:return
         language=self.language.get();role=self.role.get();words=TEXT[language]

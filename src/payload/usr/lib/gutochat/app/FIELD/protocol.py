@@ -139,6 +139,8 @@ def expand_aprs_payload(value: Any) -> dict[str, Any]:
 _ROUTE_TO_WIRE = {"mesh868": "8", "mesh433": "4"}
 _WIRE_TO_ROUTE = {value: key for key, value in _ROUTE_TO_WIRE.items()}
 _NODE_ID_RE = re.compile(r"^[0-9a-fA-F]{8}$")
+# MCSYNC S1: a MeshCore contact is the first 12 hex (lower case) of its public key.
+_MESHCORE_ID_RE = re.compile(r"^[0-9a-f]{12}$")
 
 _MESSAGE_KEY_TO_WIRE = {
     "id": "i",
@@ -754,23 +756,48 @@ def encode_node_request(
     *,
     legacy: bool = False,
     cursors: bool = False,
+    all_cursors: bool = False,
 ) -> str:
     """``cursors=True`` sends ``NQ``: the same request, and the requester
-    understands ``ND`` with Base's position revision and history sequence."""
+    understands ``ND`` with Base's position revision and history sequence.
+    MCSYNC255 S1a: ``all_cursors=True`` sends ``NM``; ``ND`` then also carries
+    the message and APRS sequences.  Only sent to a Base of 2.5.5 or newer."""
     if legacy:
         return f"{LC2_PREFIX}NREQ|{request_id}|{route}|{max(0, int(since_revision))}"
     return _lc3(
-        "NQ" if cursors else "NR",
+        "NM" if all_cursors else ("NQ" if cursors else "NR"),
         request_id,
         _route_encode(route),
         max(0, int(since_revision)),
     )
 
 
-def encode_info_request(request_id: str, route: str, *, legacy: bool = False) -> str:
+def encode_info_request(
+    request_id: str, route: str, *, legacy: bool = False, interval: bool = False
+) -> str:
     if legacy:
         return f"{LC2_PREFIX}IREQ|{request_id}|{route}"
+    if interval:
+        # QUOTA257: «Q» = Field follows the sync interval Base gives in INFO.
+        return _lc3("IR", request_id, _route_encode(route), "Q")
     return _lc3("IR", request_id, _route_encode(route))
+
+
+# QUOTA257: sync intervals a Base radio may have (links.json sync_intervals), in seconds.
+SYNC_INTERVALS = (300, 600, 900, 1800, 3600)
+DEFAULT_SYNC_INTERVAL = 300
+LINKS_PATH = "/etc/gutochat/base/links.json"
+
+
+def links_sync_interval(route: str, path: str = LINKS_PATH) -> int:
+    """QUOTA257: the sync interval Base gives Field for ``route``; 300 s when links.json has none."""
+    try:
+        with open(path, "rb") as handle:
+            record = json.loads(handle.read(65536))
+        value = record.get("sync_intervals", {}).get(route, DEFAULT_SYNC_INTERVAL)
+    except (OSError, ValueError, AttributeError):
+        return DEFAULT_SYNC_INTERVAL
+    return value if type(value) is int and value in SYNC_INTERVALS else DEFAULT_SYNC_INTERVAL
 
 
 def encode_node(
@@ -831,6 +858,8 @@ def encode_nodes_done(
     legacy: bool = False,
     position_revision: int | None = None,
     history_sequence: int | None = None,
+    message_sequence: int | None = None,
+    aprs_sequence: int | None = None,
 ) -> str:
     total = int(sent_count if total_count is None else total_count)
     if legacy:
@@ -850,6 +879,14 @@ def encode_nodes_done(
     if position_revision is not None and history_sequence is not None:
         if int(position_revision) >= 0 and int(history_sequence) >= 0:
             fields.extend((int(position_revision), int(history_sequence)))
+            # MCSYNC255 S1a: only for an ``NM`` requester.  An empty APRS field
+            # means Base has no APRS history for Field (never skip AR then).
+            if message_sequence is not None and int(message_sequence) >= 0:
+                fields.append(int(message_sequence))
+                fields.append(
+                    "" if aprs_sequence is None or int(aprs_sequence) < 0
+                    else int(aprs_sequence)
+                )
     return _lc3("ND", *fields)
 
 
@@ -952,21 +989,25 @@ def encode_info(
     node_count: int,
     *,
     legacy: bool = False,
+    sync_interval: int | None = None,
 ) -> str:
     if legacy:
         return (
             f"{LC2_PREFIX}INFO|{request_id}|{route}|{version}|"
             f"{1 if online else 0}|{int(node_count)}|{_b64_encode(network_name)}"
         )
-    return _lc3(
-        "I",
+    fields: list[Any] = [
         request_id,
         _route_encode(route),
         version,
         1 if online else 0,
         int(node_count),
         network_name,
-    )
+    ]
+    if sync_interval is not None:
+        # QUOTA257: only to a Field that asked with «Q»; older Fields take exactly 7 fields.
+        fields.append(int(sync_interval))
+    return _lc3("I", *fields)
 
 
 def encode_gateway_identity(
@@ -1633,7 +1674,7 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "channel": int(fields[4]),
                 "text": fields[5],
             }
-        if command in {"NR", "NQ"} and len(fields) == 4:
+        if command in {"NR", "NQ", "NM"} and len(fields) == 4:
             return {
                 "command": "NREQ",
                 "protocol": "LC3",
@@ -1641,14 +1682,16 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "route": _route_decode(fields[2]),
                 "since_revision": int(fields[3]),
                 "legacy": False,
-                "cursors": command == "NQ",
+                "cursors": command in {"NQ", "NM"},
+                "all_cursors": command == "NM",
             }
-        if command == "IR" and len(fields) == 3:
+        if command == "IR" and (len(fields) == 3 or (len(fields) == 4 and fields[3] == "Q")):
             return {
                 "command": "IREQ",
                 "protocol": "LC3",
                 "request_id": fields[1],
                 "route": _route_decode(fields[2]),
+                "interval": len(fields) == 4,  # QUOTA257
             }
         if command == "N" and len(fields) == 9:
             route = _route_decode(fields[2])
@@ -1661,7 +1704,7 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "request_id": fields[1],
                 "route": route,
                 "revision": int(fields[3]),
-                "num": destination_to_num(node_id),
+                "num": meshcore_num(node_id) if _MESHCORE_ID_RE.fullmatch(node_id) else destination_to_num(node_id),
                 "id": node_id,
                 "last_heard": int(fields[5]) if fields[5] else None,
                 "snr": float(fields[6]) if fields[6] else None,
@@ -1678,6 +1721,29 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "count": int(fields[4]),
                 "total_count": int(fields[4]),
                 "revision": int(fields[5]),
+            }
+        if command == "ND" and len(fields) == 10:
+            # MCSYNC255 S1a: ND for an NM requester.
+            position_revision, history_sequence = int(fields[6]), int(fields[7])
+            message_sequence = int(fields[8])
+            aprs_sequence = int(fields[9]) if fields[9] != "" else None
+            if min(position_revision, history_sequence, message_sequence) < 0 or (
+                aprs_sequence is not None and aprs_sequence < 0
+            ):
+                return None
+            return {
+                "command": "NDONE",
+                "protocol": "LC3",
+                "request_id": fields[1],
+                "route": _route_decode(fields[2]),
+                "sent_count": int(fields[3]),
+                "count": int(fields[4]),
+                "total_count": int(fields[4]),
+                "revision": int(fields[5]),
+                "position_revision": position_revision,
+                "history_sequence": history_sequence,
+                "message_sequence": message_sequence,
+                "aprs_sequence": aprs_sequence,
             }
         if command == "ND" and len(fields) == 8:
             position_revision, history_sequence = int(fields[6]), int(fields[7])
@@ -1735,8 +1801,8 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "route": _route_decode(fields[2]),
                 "error": fields[3],
             }
-        if command == "I" and len(fields) == 7:
-            return {
+        if command == "I" and len(fields) in (7, 8):
+            info = {
                 "command": "INFO",
                 "protocol": "LC3",
                 "request_id": fields[1],
@@ -1746,6 +1812,12 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "node_count": int(fields[5]),
                 "network_name": fields[6],
             }
+            if len(fields) == 8:
+                # QUOTA257: Base's sync interval for the route; an unknown value is left out.
+                interval = int(fields[7]) if fields[7].isdigit() else 0
+                if interval in SYNC_INTERVALS:
+                    info["sync_interval"] = interval
+            return info
         if command == "GI" and len(fields) == 6:
             route = _route_decode(fields[2])
             node_id = fields[3]
@@ -1757,7 +1829,7 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "request_id": fields[1],
                 "route": route,
                 "id": node_id,
-                "num": destination_to_num(node_id),
+                "num": meshcore_num(node_id) if _MESHCORE_ID_RE.fullmatch(node_id) else destination_to_num(node_id),
                 "short_name": fields[4],
                 "long_name": fields[5],
             }
@@ -2223,6 +2295,12 @@ def canonical_meshtastic_id(
     if numeric is not None:
         return f"!{numeric:08x}"
     return text
+
+
+def meshcore_num(node_id: str) -> int:
+    """MCSYNC S1: a MeshCore contact's 32-bit number, as the MeshCore adapter gives it (never 0 or broadcast)."""
+    value = int(node_id[:8], 16)
+    return value if value not in (0, 0xFFFFFFFF) else 1
 
 
 def destination_to_num(value: str | int) -> int:

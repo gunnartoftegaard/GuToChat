@@ -243,8 +243,9 @@ def _adapter_configs(layout, cfgdir, s, cfg, registry, links_value, protected, r
         name = registry['bindings'][route]['config_file']
         current = json.loads(protected(cfgdir / name).read_bytes())
         new = recipe['configs'][name]
+        section = 'meshcore' if name.startswith('mc-') else 'meshtastic'  # MCSYNC S1: a MeshCore radio as gateway
         for field in ('api_port', 'channel_index'):
-            new['meshtastic'][field] = current['meshtastic'][field]
+            new[section][field] = current[section][field]
         result[name] = layout.encoded(new)
     return result
 
@@ -281,7 +282,44 @@ def _apply(role, layout, cfgdir, files, *, protected, replace_file, write_new, d
     return result, backup
 
 
-def gateway(role, route, on, label, layout, *, protected, replace_file, write_new, deactivate, activate, now=None):
+def _region(cfgdir, protected):
+    """REGION258: Base's region profile name (EU868 when region.json is missing)."""
+    import region as R
+    try:
+        return R.read(cfgdir, protected)
+    except ValueError as error:
+        raise RuntimeError(str(error)) from None
+
+
+def airtime(role, layout, *, protected, region=None):
+    """QUOTA257: the airtime estimate for the routes Base syncs to Field (read-only)."""
+    import airtime_budget
+    if role != 'base':
+        raise RuntimeError('AIRTIME_ONLY_ON_BASE')
+    cfgdir, _, s, cfg = _registration(role, layout, protected)
+    record = read_links(cfgdir, protected)
+    try:
+        result = airtime_budget.estimate(record['forward_routes'], record.get('sync_intervals', {}),
+                                         region or _region(cfgdir, protected))
+    except ValueError as error:
+        raise RuntimeError(str(error)) from None
+    rounded = {key: round(value, 1) for key, value in result.items() if isinstance(value, float)}
+    rows = {route: dict(row, base=round(row['base'], 1), field=round(row['field'], 1))
+            for route, row in result['routes'].items()}
+    return dict(result, **rounded, routes=rows, role=role, state='AIRTIME_OK' if result['ok'] else 'AIRTIME_OVER_BUDGET')
+
+
+def _budget(routes, intervals, region=None):
+    """QUOTA257: refuse a change that would pass 90 % of the limit on Base or Field."""
+    import airtime_budget
+    try:
+        return airtime_budget.check(routes, intervals, region or airtime_budget.DEFAULT_REGION)
+    except ValueError as error:
+        raise RuntimeError(str(error)) from None
+
+
+def gateway(role, route, on, label, layout, *, protected, replace_file, write_new, deactivate, activate, now=None,
+            interval=None):
     cfgdir, _, s, cfg = _registration(role, layout, protected)
     try:
         L.forward_tag(route)
@@ -291,18 +329,36 @@ def gateway(role, route, on, label, layout, *, protected, replace_file, write_ne
     if role == 'base':
         record = read_links(cfgdir, protected)
         routes = set(record['forward_routes'])
+        intervals = dict(record.get('sync_intervals', {}))
         if on:
             field_address(cfg)
             if route not in registry.get('bindings', {}):
                 raise RuntimeError('GATEWAY_ROUTE_NOT_REGISTERED')
             routes.add(route)
+            if interval is not None:
+                if type(interval) is not int or interval not in L.SYNC_INTERVALS:
+                    raise RuntimeError('SYNC_INTERVAL_INVALID')
+                intervals[route] = interval
+            _budget(routes, intervals, _region(cfgdir, protected))  # QUOTA257, REGION258
         else:
+            if interval is not None:
+                raise RuntimeError('INTERVAL_WITH_OFF')
             if record['parity_route'] == route:
                 raise RuntimeError('PARITY_USES_ROUTE')
             routes.discard(route)
-        new = L.links_record(sorted(routes), record['parity_route'])
+            intervals.pop(route, None)
+        new = L.links_record(sorted(routes), record['parity_route'], intervals)
         if new == record:
             return {'role': role, 'state': 'UNCHANGED', 'forward_routes': new['forward_routes']}
+        if new['forward_routes'] == record['forward_routes']:
+            # QUOTA257: only the interval changed. The adapters read it from links.json at the next info
+            # request, so nothing is stopped or started; the old file goes to the broker backups.
+            backup = _backup(layout, role, 'interval', now)
+            write_new(backup / L.LINKS, protected(cfgdir / L.LINKS).read_bytes())
+            replace_file(cfgdir / L.LINKS, layout.encoded(new), 0o644, 0)
+            return {'role': role, 'state': 'INTERVAL_CHANGED', 'route': route,
+                    'interval': new.get('sync_intervals', {}).get(route, L.DEFAULT_SYNC_INTERVAL),
+                    'forward_routes': new['forward_routes'], 'backup': str(backup)}
         links_value = None if not new['forward_routes'] else {
             'forward_routes': new['forward_routes'], 'parity_route': new['parity_route'], 'field_address': field_address(cfg)}
         files = {name: (raw, 0o640, s['gid']) for name, raw in
@@ -312,6 +368,8 @@ def gateway(role, route, on, label, layout, *, protected, replace_file, write_ne
                                 write_new=write_new, deactivate=deactivate, activate=activate, label='gateway', now=now)
         return dict(result, state='GATEWAY_ON' if on else 'GATEWAY_OFF', route=route,
                     forward_routes=new['forward_routes'], backup=str(backup))
+    if interval is not None:
+        raise RuntimeError('INTERVAL_ONLY_ON_BASE')  # QUOTA257: Field follows what Base gives in INFO
     # Field: the gateway list in config.json.
     try:
         radio = layout.radio_from(cfg)
@@ -325,7 +383,10 @@ def gateway(role, route, on, label, layout, *, protected, replace_file, write_ne
             raise RuntimeError('GATEWAY_REQUIRES_PRIVATE_RADIO')
         suffix = route[4:] if route.lower().startswith('mesh') and len(route) > 4 else route
         try:
-            entry = L.field_gateway(route, label or ('Meshtastic ' + suffix.upper()))
+            # MCSYNC S4: a MeshCore radio on Base (mc868, mc433, ...) is «MeshCore 868» on Field.
+            meshcore = len(route) == 5 and route.startswith('mc') and route[2:].isdigit()
+            default = ('MeshCore ' + route[2:]) if meshcore else ('Meshtastic ' + suffix.upper())
+            entry = L.field_gateway(route, label or default)
         except ValueError as error:
             raise RuntimeError(str(error)) from None
         wanted = kept + [entry]
@@ -364,7 +425,7 @@ def parity(role, on, route, layout, *, protected, replace_file, write_new, deact
         record = read_links(cfgdir, protected)
         if on and route not in record['forward_routes']:
             raise RuntimeError('GATEWAY_REQUIRED_FOR_ROUTE')
-        new = L.links_record(record['forward_routes'], route if on else None)
+        new = L.links_record(record['forward_routes'], route if on else None, record.get('sync_intervals'))
         if new == record:
             return {'role': role, 'state': 'UNCHANGED', 'parity_route': new['parity_route']}
         touched = sorted({r for r in (record['parity_route'], new['parity_route']) if r is not None})

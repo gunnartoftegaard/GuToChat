@@ -61,6 +61,7 @@ from protocol import (
     encode_gateway_queued,
     encode_gateway_identity,
     encode_info,
+    links_sync_interval,
     encode_aprs_history_done,
     encode_aprs_history_sync,
     encode_base_status_result,
@@ -83,7 +84,7 @@ from protocol import (
 
 LOG = logging.getLogger("meshbridge")
 BROADCAST_NUM = 0xFFFFFFFF
-APP_VERSION = "2.5.3"
+APP_VERSION = "2.5.8"
 from app.map_publication_identity import load_identity as _load_map_identity
 # P08 28.11.2026: the node that may publish comes from the root-owned binding, never from code. The binding
 # is read again (with its trust checks) for every control operation; a later change needs a restart.
@@ -1369,6 +1370,26 @@ class MeshBridge:
                         }
                     except Exception:
                         cursors = {}
+                    # MCSYNC255 S1a: an NM requester also gets the message and
+                    # APRS sequences.  Any error leaves them out (Field then
+                    # asks MR/AR as before).
+                    if cursors and control.get("all_cursors"):
+                        try:
+                            provider = self.aprs_sync_provider
+                            aprs_sequence = (
+                                int(provider.current_sequence())
+                                if self.role == "base"
+                                and self.aprs_field_sync_enabled
+                                and provider is not None
+                                else None
+                            )
+                            cursors["message_sequence"] = int(
+                                self.store.current_message_sequence(self.route_key)
+                            )
+                            cursors["aprs_sequence"] = aprs_sequence
+                        except Exception:
+                            cursors.pop("message_sequence", None)
+                            cursors.pop("aprs_sequence", None)
                 self._send_waveshare_control(
                     source,
                     encode_nodes_done(
@@ -1395,6 +1416,10 @@ class MeshBridge:
                         self.online,
                         self.catalog.count(self.route_key),
                         legacy=legacy,
+                        # QUOTA257: the interval chosen on Base, only when Field asked for it.
+                        sync_interval=(
+                            links_sync_interval(self.route_key) if control.get("interval") else None
+                        ),
                     ),
                 )
                 if not legacy and self.local_id:

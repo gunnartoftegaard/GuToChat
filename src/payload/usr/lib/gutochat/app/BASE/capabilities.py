@@ -14,6 +14,7 @@ CAPABILITY_ORDER = (
     "private_lora",
     "meshtastic_local_868",
     "meshtastic_local_433",
+    "meshtastic_local_915",  # REGION258 R3
     "meshtastic_gateway_descriptors",
     "gnss",
     "gui",
@@ -87,7 +88,7 @@ def required_network_capability(kind: str, item: Mapping[str, Any] | None = None
 
     data = item or {}
     explicit = str(data.get("capability") or "").strip()
-    if explicit in {"meshtastic_local_868", "meshtastic_local_433"}:
+    if explicit in {"meshtastic_local_868", "meshtastic_local_433", "meshtastic_local_915"}:  # REGION258 R3
         return explicit
     try:
         api_port = int(data.get("api_port", 0))
@@ -104,6 +105,8 @@ def required_network_capability(kind: str, item: Mapping[str, Any] | None = None
         return "meshtastic_local_868"
     if "433" in hint:
         return "meshtastic_local_433"
+    if "915" in hint:  # REGION258 R3
+        return "meshtastic_local_915"
     return None
 
 
@@ -115,7 +118,7 @@ def network_capability_allowed(
         # MESHCORE253: the registration is the gate (USB identity, band and channel checked there);
         # the hardware profile does not list MeshCore. Only a registered MeshCore band is allowed.
         explicit = str((item or {}).get("capability") or "")
-        return explicit in {"meshcore_local_868", "meshcore_local_433"}, None
+        return explicit in {"meshcore_local_868", "meshcore_local_433", "meshcore_local_915"}, None  # REGION258 R2
     required = required_network_capability(kind, item)
     view = runtime_capability_view(config)
     if required is None:

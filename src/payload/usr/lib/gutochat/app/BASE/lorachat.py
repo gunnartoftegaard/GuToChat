@@ -156,7 +156,7 @@ from protocol import (
     control_transport_policy,
 )
 
-APP_VERSION = "2.5.3"
+APP_VERSION = "2.5.8"
 APP_DISPLAY_VERSION = "2.5"
 OFFLINE_MAP_RESIZE_DEBOUNCE_MS = 120
 MAP_PUBLICATION_NETWORK_KEY = "mesh868"   # earlier builds; GuToChat 2.5.0 reads the route from the binding
@@ -210,11 +210,26 @@ def _control_auth_for(instance: Any) -> ControlAuthenticator:
     return ControlAuthenticator(None)
 
 
+def private_mhz(config: Any) -> int:
+    """REGION258 R4: the private link's whole-MHz setting from the config (868 when not set or invalid)."""
+    value = config.get("frequency", 868) if isinstance(config, dict) else 868
+    return value if type(value) is int and (850 <= value <= 930 or 410 <= value <= 493) else 868
+
+
+def with_private_mhz(text: Any, mhz: int) -> Any:
+    """REGION258 R4: the texts name 868,125 MHz (the default); show the private link's own frequency instead."""
+    if mhz == 868 or not isinstance(text, str):
+        return text
+    return (text.replace("868,125 MHz", f"{mhz},125 MHz").replace("868.125 MHz", f"{mhz}.125 MHz")
+            .replace("Waveshare 868", f"Waveshare {mhz}"))
+
+
 def _text_for(instance: Any, key: str, **values: object) -> str:
     """Translate presentation text for real and lightweight test app objects."""
     data = getattr(instance, "__dict__", {})
     language = data.get("ui_language", "nb") if isinstance(data, dict) else "nb"
-    return translate(key, str(language), **values)
+    mhz = data.get("private_mhz", 868) if isinstance(data, dict) else 868
+    return with_private_mhz(translate(key, str(language), **values), mhz)
 
 
 class ApiClient:
@@ -266,6 +281,7 @@ class LoRaChatApp(tk.Tk):
         self.config = config
         self.setup_coordinator = setup_coordinator
         self.private_radio_enabled = private_radio_enabled(config)
+        self.private_mhz = private_mhz(config)  # REGION258 R4
         self.node_name = str(config["node_name"])
         self.station_name = str(config.get("station_name") or self.node_name)
         self.station_callsign = str(config.get("station_callsign", "")).strip()
@@ -382,6 +398,8 @@ class LoRaChatApp(tk.Tk):
         self.offline_map_last_canvas_size: tuple[int, int] | None = None
         self.offline_map_last_tile: Any | None = None
         self.offline_map_manual_viewport = False
+        # 2.5.4: set when the operator types in the center/zoom fields; automatic centering then leaves them alone.
+        self.offline_map_viewport_edited = False
         # PRE-A3-A2.4-B candidate: operator MBTiles selection is presentation-only.
         # It is intentionally not persisted and cannot install/copy/write map files.
         self.operator_map_selected_key = AUTO_MAP_KEY
@@ -808,9 +826,9 @@ class LoRaChatApp(tk.Tk):
     def _load_networks(self) -> None:
         waveshare = {
             "key": "waveshare",
-            "label": "Privat Waveshare 868",
+            "label": with_private_mhz("Privat Waveshare 868", self.__dict__.get("private_mhz", 868)),
             "kind": "waveshare",
-            "frequency": "868,125 MHz",
+            "frequency": with_private_mhz("868,125 MHz", self.__dict__.get("private_mhz", 868)),
         }
         allowed, required = network_capability_allowed(self.config, "waveshare", waveshare)
         if self.private_radio_enabled and allowed:
@@ -1992,25 +2010,31 @@ class LoRaChatApp(tk.Tk):
         ttk.Label(viewport_controls, text=self._t("offline_map.latitude")).grid(
             row=0, column=2, sticky="w"
         )
-        ttk.Entry(
+        offline_lat_entry = ttk.Entry(
             viewport_controls, width=12, textvariable=self.offline_map_lat_var
-        ).grid(row=0, column=3, sticky="w", padx=(6, 12))
+        )
+        offline_lat_entry.grid(row=0, column=3, sticky="w", padx=(6, 12))
         ttk.Label(viewport_controls, text=self._t("offline_map.longitude")).grid(
             row=0, column=4, sticky="w"
         )
-        ttk.Entry(
+        offline_lon_entry = ttk.Entry(
             viewport_controls, width=12, textvariable=self.offline_map_lon_var
-        ).grid(row=0, column=5, sticky="w", padx=(6, 12))
+        )
+        offline_lon_entry.grid(row=0, column=5, sticky="w", padx=(6, 12))
         ttk.Label(viewport_controls, text=self._t("offline_map.zoom")).grid(
             row=0, column=6, sticky="w"
         )
-        ttk.Spinbox(
+        offline_zoom_spin = ttk.Spinbox(
             viewport_controls,
             from_=0,
             to=18,
             width=5,
             textvariable=self.offline_map_zoom_var,
-        ).grid(row=0, column=7, sticky="w", padx=(6, 12))
+        )
+        offline_zoom_spin.grid(row=0, column=7, sticky="w", padx=(6, 12))
+        for widget in (offline_lat_entry, offline_lon_entry, offline_zoom_spin):
+            for sequence in ("<Key>", "<<Paste>>", "<<Cut>>", "<<Increment>>", "<<Decrement>>"):
+                widget.bind(sequence, self._offline_viewport_field_edited, add="+")
         ttk.Button(
             viewport_controls,
             text=self._t("offline_map.center_data"),
@@ -2849,8 +2873,8 @@ class LoRaChatApp(tk.Tk):
 
     def _offline_viewport_values(self) -> tuple[float, float, int]:
         """Return validated operator-entered local viewport values."""
-        latitude = float(self.offline_map_lat_var.get().strip())
-        longitude = float(self.offline_map_lon_var.get().strip())
+        latitude = float(self.offline_map_lat_var.get().strip().replace(",", "."))
+        longitude = float(self.offline_map_lon_var.get().strip().replace(",", "."))
         zoom_text = self.offline_map_zoom_var.get().strip()
         if not zoom_text or any(char in zoom_text for char in ".eE"):
             raise ValueError("Zoom må være et heltall mellom 0 og 18")
@@ -2883,10 +2907,15 @@ class LoRaChatApp(tk.Tk):
             longitude = sum(float(row["longitude"]) for row in rows) / len(rows)
             self.offline_map_lat_var.set(f"{latitude:.3f}")
             self.offline_map_lon_var.set(f"{longitude:.3f}")
+            self.offline_map_viewport_edited = False
             self.offline_map_manual_viewport = True
             self._start_map_refresh(force=True)
         except Exception as exc:
             self.offline_map_status_var.set(self._t("map.status.error", error=exc))
+
+    def _offline_viewport_field_edited(self, _event: Any = None) -> None:
+        """The operator changes center or zoom: automatic centering must not overwrite the fields."""
+        self.offline_map_viewport_edited = True
 
     def _refresh_offline_map_from_viewport(self) -> None:
         """Refresh local presentation for the explicit MBTiles center/zoom only."""
@@ -2926,7 +2955,7 @@ class LoRaChatApp(tk.Tk):
                         self.offline_map_last_tile=load_default_raster_tile(
                             self.offline_map_status.path,metadata
                         )
-                    if self.offline_map_last_tile is not None:
+                    if self.offline_map_last_tile is not None and not getattr(self,"offline_map_viewport_edited",False):
                         center_latitude=sum(float(row["latitude"]) for row in rows)/len(rows)
                         center_longitude=sum(float(row["longitude"]) for row in rows)/len(rows)
                         self.offline_map_lat_var.set(f"{center_latitude:.3f}")
@@ -6490,7 +6519,11 @@ class LoRaChatApp(tk.Tk):
             label = self._t("messages.recipient.all_waveshare") if network_key == "waveshare" else self._t("messages.recipient.all_channel0")
             self.current_recipient_items = [{"label": label, "destination": "broadcast"}]
         else:
-            for node in self._sorted_nodes(network_key, for_recipients=True):
+            nodes = self._sorted_nodes(network_key, for_recipients=True)
+            if self.networks.get(network_key, {}).get("kind") == meshcore_view.KIND:
+                nodes = meshcore_view.recipient_nodes(  # MCSYNC256 b2: one row per contact; b5: favourites first
+                    nodes, favorite=lambda node: self._node_is_favorite(network_key, node))
+            for node in nodes:
                 if (
                     hasattr(self, "favorite_only_var")
                     and self.favorite_only_var.get()
@@ -7721,7 +7754,8 @@ class LoRaChatApp(tk.Tk):
         if route in networks:
             return route
         network_name = str(row.get("network") or "Waveshare")
-        if network_name in {"Waveshare", "Privat Waveshare 868"}:
+        if network_name in {"Waveshare", "Privat Waveshare 868",
+                            with_private_mhz("Privat Waveshare 868", self.__dict__.get("private_mhz", 868))}:  # REGION258 R4
             return "waveshare"
         for key, network in networks.items():
             if str(network.get("label")) == network_name:
