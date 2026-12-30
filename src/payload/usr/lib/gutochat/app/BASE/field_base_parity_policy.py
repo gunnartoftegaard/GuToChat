@@ -19,6 +19,8 @@ _ALLOWED_KEYS = {
     "remote_base_status_route",
     "remote_base_status_ttl_seconds",
     "aprs_sync_batch_size",
+    "aprs_sync_interval_seconds",  # LORA260 b4
+    "aprs_sync_lora",  # LORA260 b4
     "field_aprs_replica_database",
 }
 _META_KEYS = {"schema", "role"}

@@ -1407,12 +1407,20 @@ def encode_message_done(
 
 def encode_aprs_history_request(
     request_id: str, route: str, since_sequence: int, limit: int = 10,
-    *, snapshot_baseline: int = 0, snapshot_after: int = 0,
+    *, snapshot_baseline: int = 0, snapshot_after: int = 0, lora: bool = False,
 ) -> str:
-    """Request one bounded APRS batch. Cursor zero invokes stable latest bootstrap."""
+    """Request one bounded APRS batch. Cursor zero invokes stable latest bootstrap.
+
+    LORA260 L4: ``lora`` asks for LoRa APRS rows too. It adds an 8th field, which a Base older than 2.6.0 does not
+    accept, so it is set only for a Base that says 2.6.0 or newer."""
     since = max(0, int(since_sequence))
     base = max(0, int(snapshot_baseline))
     after = max(0, int(snapshot_after))
+    if lora:
+        return _lc3(
+            "AR", request_id, _route_encode(route), since,
+            max(1, min(int(limit), 50)), base, after, 1,
+        )
     if since == 0 or base or after:
         return _lc3(
             "AR", request_id, _route_encode(route), since,
@@ -2003,16 +2011,20 @@ def _parse_lc3(text: str) -> dict[str, Any] | None:
                 "count": int(fields[4]),
                 "more": fields[5] == "1",
             }
-        if command == "AR" and len(fields) in {5, 7}:
+        if command == "AR" and len(fields) in {5, 7, 8}:  # LORA260 L4: 8 = with the lora field
             result = {
                 "command": "AREQ", "protocol": "LC3",
                 "request_id": fields[1], "route": _route_decode(fields[2]),
                 "since_sequence": int(fields[3]),
                 "limit": max(1, min(int(fields[4]), 50)),
             }
-            if len(fields) == 7:
+            if len(fields) >= 7:
                 result["snapshot_baseline"] = max(0, int(fields[5]))
                 result["snapshot_after"] = max(0, int(fields[6]))
+            if len(fields) == 8:
+                if fields[7] != "1":
+                    return None
+                result["lora"] = True
             return result
         if command == "AS" and len(fields) == 5:
             compressed = _b64_bytes_decode(fields[4])

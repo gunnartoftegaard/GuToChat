@@ -119,6 +119,7 @@ class SetupPanel(ttk.Frame):
         list_name, index = self.selected_row()
         if list_name is not None:
             del self.selection[list_name][index]; self.refresh_table()
+            for entry in self.fields.values(): entry.delete(0, 'end')  # LORA260 L3b: the removed radio's values go too
 
     def check(self):
         try:

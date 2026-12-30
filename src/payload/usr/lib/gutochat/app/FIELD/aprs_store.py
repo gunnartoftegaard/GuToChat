@@ -229,7 +229,7 @@ class AprsStore:
 
         if (
             event_schema != "gutchat.aprs.rx.v1"
-            or network != "classic_aprs_rf"
+            or network not in ("classic_aprs_rf", "lora_aprs_rf")  # LORA260 L2
             or direction != "rx"
         ):
             raise ValueError("Invalid A2 receipt event contract")

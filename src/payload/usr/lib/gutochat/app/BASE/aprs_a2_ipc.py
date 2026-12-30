@@ -27,6 +27,8 @@ A2_EVENT_SCHEMA = "gutchat.aprs.rx.v1"
 A2_ACK_SCHEMA = "gutchat.aprs.rx.ack.v1"
 
 A2_NETWORK = "classic_aprs_rf"
+A2_LORA_NETWORK = "lora_aprs_rf"  # LORA260 L2: LoRa APRS on a socket of its own
+A2_NETWORKS = (A2_NETWORK, A2_LORA_NETWORK)
 A2_DIRECTION = "rx"
 
 MAX_FRAME_BYTES = 16384
@@ -58,8 +60,14 @@ class A2IpcConfig:
     socket_path: Path | None = None
     receiver_id: str = ""
     max_frame_bytes: int = MAX_FRAME_BYTES
+    network: str = A2_NETWORK  # LORA260 L2: the one network this socket accepts
 
     def __post_init__(self) -> None:
+        if self.network not in A2_NETWORKS:
+            raise A2IpcConfigurationError(
+                "A2 IPC network is not supported"
+            )
+
         if not isinstance(self.enabled, bool):
             raise A2IpcConfigurationError(
                 "A2 IPC enabled flag must be boolean"
@@ -127,13 +135,17 @@ class A2IpcConfig:
 
 def build_a2_ipc_config(
     config: dict[str, Any],
+    prefix: str = "map_aprs_a2",
+    network: str = A2_NETWORK,
 ) -> A2IpcConfig:
-    """Build an inert-by-default local A2 IPC configuration."""
-    key = "map_aprs_a2_ipc_enabled"
+    """Build an inert-by-default local A2 IPC configuration.
+
+    LORA260 L2: prefix "map_aprs_lora_a2" with network A2_LORA_NETWORK is the LoRa APRS socket."""
+    key = prefix + "_ipc_enabled"
 
     if key in config and not isinstance(config[key], bool):
         raise A2IpcConfigurationError(
-            "map_aprs_a2_ipc_enabled must be boolean"
+            key + " must be boolean"
         )
 
     enabled = bool(config.get(key, False))
@@ -143,32 +155,33 @@ def build_a2_ipc_config(
 
     raw_socket = str(
         config.get(
-            "map_aprs_a2_ipc_socket",
+            prefix + "_ipc_socket",
             "",
         )
     ).strip()
 
     raw_receiver = str(
         config.get(
-            "map_aprs_a2_receiver_id",
+            prefix + "_receiver_id",
             "",
         )
     ).strip()
 
     if not raw_socket:
         raise A2IpcConfigurationError(
-            "Enabled A2 IPC requires map_aprs_a2_ipc_socket"
+            "Enabled A2 IPC requires " + prefix + "_ipc_socket"
         )
 
     if not raw_receiver:
         raise A2IpcConfigurationError(
-            "Enabled A2 IPC requires map_aprs_a2_receiver_id"
+            "Enabled A2 IPC requires " + prefix + "_receiver_id"
         )
 
     return A2IpcConfig(
         enabled=True,
         socket_path=Path(raw_socket),
         receiver_id=raw_receiver,
+        network=network,
     )
 
 
@@ -199,6 +212,7 @@ def _validate_received_at(value: Any) -> str:
 
 def validate_a2_event(
     value: Any,
+    network: str | None = None,
 ) -> dict[str, Any]:
     """Validate only the 0.4a/0.4c integration envelope.
 
@@ -216,7 +230,7 @@ def validate_a2_event(
             "Unsupported A2 event schema"
         )
 
-    if value.get("network") != A2_NETWORK:
+    if value.get("network") not in ((network,) if network else A2_NETWORKS):  # LORA260 L2
         raise A2IpcProtocolError(
             "Invalid A2 event network"
         )
@@ -579,7 +593,7 @@ class A2UnixIngressServer:
             )
 
         try:
-            event = validate_a2_event(decoded)
+            event = validate_a2_event(decoded, self.config.network)
         except A2IpcProtocolError:
             return _ack(
                 ok=False,

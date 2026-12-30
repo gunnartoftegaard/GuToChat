@@ -30,7 +30,8 @@ def build(config=CONFIG, code=CODE):
     core = json.loads((config / "config.json").read_text(encoding="utf-8"))
     rec = aprs_is.parse((config / aprs_is.FILE).read_bytes()) if (config / aprs_is.FILE).exists() else None
     sdr = aprs_is.sdr_parse((config / aprs_is.SDR_FILE).read_bytes()) if (config / aprs_is.SDR_FILE).exists() else None
-    return aprs_is.runtime_config(core, layout.station_from(core), rec, sdr)
+    lora = aprs_is.lora_parse((config / aprs_is.LORA_FILE).read_bytes()) if (config / aprs_is.LORA_FILE).exists() else None
+    return aprs_is.runtime_config(core, layout.station_from(core), rec, sdr, lora is not None)  # LORA260 L3
 
 
 def main(argv=sys.argv):
@@ -47,11 +48,14 @@ def main(argv=sys.argv):
     import aprs_headless
     runtime, status_path = aprs_headless.build_headless_runtime_from_config(config)
     a2_server = aprs_headless.build_headless_a2_server_from_config(config, runtime)
-    service = aprs_headless.HeadlessAprsService(runtime, status_path, a2_server=a2_server)
+    lora_server = aprs_headless.build_headless_a2_server_from_config(config, runtime, "map_aprs_lora_a2",
+                                                                     aprs_headless.A2_LORA_NETWORK)  # LORA260 L3
+    service = aprs_headless.HeadlessAprsService(runtime, status_path, a2_server=a2_server, lora_a2_server=lora_server)
     stop = threading.Event()
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signum, lambda *_: stop.set())
-    event = {"event": "start", "aprs_is": config["map_aprs_is_receive_enabled"], "sdr": a2_server is not None}
+    event = {"event": "start", "aprs_is": config["map_aprs_is_receive_enabled"], "sdr": a2_server is not None,
+             "lora_aprs": lora_server is not None}
     if config["map_aprs_is_receive_enabled"]:
         event.update(host=config["map_aprs_live_host"], port=config["map_aprs_live_port"],
                      radius_km=config["map_aprs_live_radius_km"])

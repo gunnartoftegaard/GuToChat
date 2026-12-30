@@ -425,6 +425,7 @@ def main():
     for filename in ('adopt.py','layout.py','dependency_probe.py','module_lifecycle.py','adapter_manifest.py','links.py','links_admin.py','map_pub.py','map_pub_admin.py','backup.py','aprs_is.py','aprs_is_admin.py','sdr_usb.py'):protected(code/filename)
     protected(code/'region.py')  # REGION258
     sys.path.insert(0,str(code))
+    protected(code/'lora_aprs_usb.py')  # LORA260 L3
     import layout
     parser=argparse.ArgumentParser()
     sub=parser.add_subparsers(dest='action',required=True)
@@ -448,6 +449,8 @@ def main():
     p=sub.add_parser('parity');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('on','off'));p.add_argument('--route')
     p=sub.add_parser('aprs-is');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('on','off'));p.add_argument('login',nargs='?')
     p=sub.add_parser('sdr');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('on','off'))
+    p.add_argument('--interval',type=int,choices=(300,900,1800));p.add_argument('--lora',choices=('on','off'))  # LORA260 b4
+    p=sub.add_parser('lora-aprs');p.add_argument('role',choices=('base',));p.add_argument('state',choices=('on','off'));p.add_argument('port',nargs='?')  # LORA260 L3
     p=sub.add_parser('igate');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('on','off','forget'));p.add_argument('--new-passcode',action='store_true')
     p=sub.add_parser('backup');p.add_argument('role',choices=('base','field'));p.add_argument('folder');p.add_argument('--full',action='store_true')
     p=sub.add_parser('legacy');p.add_argument('role',choices=('base','field'));p.add_argument('state',choices=('status','off','on'));p.add_argument('home')
@@ -519,9 +522,13 @@ def main():
             from aprs_is_admin import configure_igate
             import getpass
             result=configure_igate(args.role,args.state,layout,protected=protected,replace_file=replace_file,write_new=write_new,systemctl=systemctl,ask=lambda:getpass.getpass('APRS-IS passcode: '),new_passcode=args.new_passcode)
+        elif args.action=='lora-aprs':  # LORA260 L3
+            from aprs_is_admin import configure_lora
+            result=configure_lora(args.role,args.state=='on',layout,protected=protected,replace_file=replace_file,write_new=write_new,systemctl=systemctl,port=args.port)
         elif args.action=='sdr':
             from aprs_is_admin import configure_sdr
-            result=configure_sdr(args.role,args.state=='on',layout,protected=protected,replace_file=replace_file,write_new=write_new,systemctl=systemctl)
+            result=configure_sdr(args.role,args.state=='on',layout,protected=protected,replace_file=replace_file,write_new=write_new,systemctl=systemctl,
+                                 interval=args.interval,lora=None if args.lora is None else args.lora=='on')  # LORA260 b4
         elif args.action=='aprs-is':
             from aprs_is_admin import configure
             result=configure(args.role,args.state=='on',args.login,layout,protected=protected,replace_file=replace_file,write_new=write_new,systemctl=systemctl)

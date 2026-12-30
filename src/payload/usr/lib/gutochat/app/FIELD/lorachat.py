@@ -78,6 +78,9 @@ from aprs_is_client import build_range_filter
 from field_aprs_is_presentation import FieldAprsIsPresentationConfig
 from field_aprs_is_live_control import FieldAprsIsLiveController
 from field_aprs_is_live_gui_control import FieldAprsIsGuiLiveControl
+
+# APRSRX259: the order Field asks Base for read-only status, one at a time (half-duplex link).
+REMOTE_BASE_STATUS_ORDER = ("MAP_PUB", "APRS_IS_UPLINK", "APRS_IS_RX")
 from map_package_operator import (
     AUTO_MAP_KEY,
     OperatorMapEntry,
@@ -102,6 +105,7 @@ from map_viewport_presentation import (
 from map_temporal_presentation import (
     DEFAULT_TRACK_TAIL_PRESET, DEFAULT_VISIBILITY_PRESET, TEMPORAL_PRESETS_SECONDS,
     filter_history_for_track_tail, filter_latest_for_visibility, preset_seconds,
+    presentation_epoch,  # LORA260 b3: local time in Kart – Online
 )
 from online_map import (
     DEFAULT_ATTRIBUTION as ONLINE_MAP_ATTRIBUTION,
@@ -146,8 +150,8 @@ from protocol import (
     control_transport_policy,
 )
 
-APP_VERSION = "2.5.8"
-APP_DISPLAY_VERSION = "2.5"
+APP_VERSION = "2.6.0"
+APP_DISPLAY_VERSION = ".".join(APP_VERSION.split(".")[:2])  # LORA260 b3: the title follows the program version
 OFFLINE_MAP_RESIZE_DEBOUNCE_MS = 120
 MESH_TEXT_LIMIT = 220
 BROADCAST_MESH = 0xFFFFFFFF
@@ -420,6 +424,10 @@ class LoRaChatApp(tk.Tk):
         self.aprs_field_sync_enabled = bool(
             self.role == "field" and config.get("aprs_field_sync_enabled", self.field_base_parity_enabled)
         )
+        # LORA260 b4: APRS from Base every 5, 15 (default) or 30 minutes, and LoRa APRS only when chosen.
+        interval = config.get("aprs_sync_interval_seconds")
+        self.aprs_sync_interval = float(interval) if type(interval) is int and interval in (300, 900, 1800) else 900.0
+        self.aprs_sync_lora = config.get("aprs_sync_lora", True) is not False
         self.remote_base_control_enabled = bool(
             self.role == "field" and config.get("remote_base_control_enabled", False)
         )
@@ -457,6 +465,7 @@ class LoRaChatApp(tk.Tk):
         self.remote_base_status: dict[str, dict[str, Any]] = {
             "MAP_PUB": {"state": "UNKNOWN_DEGRADED", "verified": False, "updated_mono": 0.0},
             "APRS_IS_UPLINK": {"state": "UNKNOWN_DEGRADED", "verified": False, "updated_mono": 0.0},
+            "APRS_IS_RX": {"state": "UNKNOWN_DEGRADED", "verified": False, "updated_mono": 0.0},  # APRSRX259
         }
         # Presentation-only memory of the most recent authenticated, verified
         # ON/OFF state.  This never arms remote writes: all control gating still
@@ -464,6 +473,7 @@ class LoRaChatApp(tk.Tk):
         self.remote_base_last_verified_status: dict[str, dict[str, Any]] = {
             "MAP_PUB": {"state": "UNKNOWN_DEGRADED", "verified": False, "updated_mono": 0.0},
             "APRS_IS_UPLINK": {"state": "UNKNOWN_DEGRADED", "verified": False, "updated_mono": 0.0},
+            "APRS_IS_RX": {"state": "UNKNOWN_DEGRADED", "verified": False, "updated_mono": 0.0},  # APRSRX259
         }
         self.remote_base_pending: dict[str, dict[str, Any]] = {}
         self.last_remote_base_status_request = 0.0
@@ -922,6 +932,8 @@ class LoRaChatApp(tk.Tk):
             )
         if self.private_radio_enabled:
             self.node_cache["waveshare"] = peers
+        # APRSRX259 b2: the same order on Base and Field (Waveshare, Meshtastic, MeshCore; then band).
+        self.network_order.sort(key=lambda k: meshcore_view.network_sort_key(self.networks.get(k)))
 
     @staticmethod
     def _catalog_node(row: dict[str, Any]) -> dict[str, Any]:
@@ -2349,6 +2361,16 @@ class LoRaChatApp(tk.Tk):
         )
         self.online_map_load_button.grid(row=0, column=8, sticky="e")
         controls.columnconfigure(8, weight=1)
+        # LORA260 L4: node ID or name filter, the same match as on Kart – Offline
+        self.online_map_node_var = tk.StringVar(value="")
+        ttk.Label(controls, text=self._t("map.node")).grid(row=1, column=0, sticky="w", pady=(6, 0))
+        online_node_entry = ttk.Entry(controls, width=30, textvariable=self.online_map_node_var)
+        online_node_entry.grid(row=1, column=1, columnspan=5, sticky="we", padx=(5, 10), pady=(6, 0))
+        online_node_entry.bind("<Return>", lambda _event: self._refresh_online_map_rows())
+        ttk.Button(controls, text=self._t("action.apply_filter"), command=self._refresh_online_map_rows).grid(
+            row=1, column=6, sticky="w", padx=(0, 6), pady=(6, 0))
+        ttk.Button(controls, text=self._t("action.reset"), command=self._clear_online_map_node_filter).grid(
+            row=1, column=7, sticky="w", padx=(0, 6), pady=(6, 0))
 
         aprs_is_bar = ttk.Frame(outer)
         aprs_is_bar.pack(fill="x", pady=(0, 8))
@@ -2614,9 +2636,19 @@ class LoRaChatApp(tk.Tk):
         )
         return filter_history_for_track_tail(rows,now_epoch=int(time.time()),track_tail_seconds=preset_seconds(self.map_track_tail_preset_var.get()))
 
+    def _online_map_filtered(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """LORA260 L4: the Kart – Online node ID or name filter, matched as on Kart – Offline."""
+        var = getattr(self, "online_map_node_var", None)
+        query = var.get().strip().casefold() if var is not None else ""
+        return self._filter_map_rows(rows, query) if query else rows
+
+    def _clear_online_map_node_filter(self) -> None:
+        self.online_map_node_var.set("")
+        self._refresh_online_map_rows()
+
     def _center_online_map_on_local_data(self) -> None:
         try:
-            rows = self._read_online_map_source_rows()
+            rows = self._online_map_filtered(self._read_online_map_source_rows())
             if not rows:
                 self.online_map_status_var.set(self._t("online_map.status.no_data"))
                 return
@@ -2646,17 +2678,19 @@ class LoRaChatApp(tk.Tk):
                     self.online_map_last_render = None
                     self.online_map_photo = None
             rows = filter_rows_to_viewport(
-                self._read_online_map_source_rows(), viewport, limit=500
+                self._online_map_filtered(self._read_online_map_source_rows()), viewport, limit=500
             )
             history = filter_rows_to_viewport(
-                self._read_online_map_history_rows(), viewport, limit=1000
+                self._online_map_filtered(self._read_online_map_history_rows()), viewport, limit=1000
             )
             self.online_map_rows = rows
             self.online_map_history_rows = history
             for item in self.online_map_tree.get_children():
                 self.online_map_tree.delete(item)
             for index, row in enumerate(rows):
-                timestamp = str(row.get("received_at") or row.get("updated_at") or "")
+                epoch = presentation_epoch(row)  # LORA260 b3: local time, as Kart – Offline shows it
+                timestamp = (self._position_timestamp(epoch) if epoch is not None
+                             else str(row.get("received_at") or row.get("updated_at") or ""))
                 self.online_map_tree.insert(
                     "",
                     "end",
@@ -7198,6 +7232,7 @@ class LoRaChatApp(tk.Tk):
                             request_id, route, cursor, self.aprs_sync_batch_size,
                             snapshot_baseline=int(state.get("baseline", 0)) if state else 0,
                             snapshot_after=int(state.get("after", 0)) if state else 0,
+                            lora=self.aprs_sync_lora and self._base_version_at_least(route, self.MIN_LORA_APRS_VERSION),
                         ),
                     )
                     return
@@ -7268,6 +7303,7 @@ class LoRaChatApp(tk.Tk):
         return remote <= int(local)
 
     MIN_SYNC_INTERVAL_VERSION = (2, 5, 7)
+    MIN_LORA_APRS_VERSION = (2, 6, 0)  # LORA260 L4: a Base that understands AR with the lora field
     ROUTE_DUE_SLACK = 30.0
 
     def _base_version_at_least(self, route: str, wanted: tuple[int, int, int]) -> bool:
@@ -8869,12 +8905,17 @@ class LoRaChatApp(tk.Tk):
         self._queue_sync_operation("aprs", route)
         self._start_next_sync_operation()
 
-    def request_all_aprs(self) -> None:
+    def request_all_aprs(self, *, force: bool = False) -> None:
         if not self.aprs_field_sync_enabled:
             return
         remote = self._remote_base_network()
         if remote is not None:
+            now = time.monotonic()  # LORA260 b4: APRS has its own interval
+            last = getattr(self, "route_last_round", {}).get(("aprs", remote[0]))
+            if not force and last is not None and now - last < self.aprs_sync_interval - self.ROUTE_DUE_SLACK:
+                return
             self.request_aprs_sync(remote[0])
+            self._mark_route_round("aprs", remote[0], now)
 
     def request_message_sync(self, route: str, *, force: bool = False) -> None:
         network = self.networks.get(route)
@@ -10552,7 +10593,7 @@ class LoRaChatApp(tk.Tk):
         sequence = self.remote_base_status_sequence
         self.remote_base_status_sequence = None
         if isinstance(sequence, dict):
-            resources = ("MAP_PUB", "APRS_IS_UPLINK")
+            resources = REMOTE_BASE_STATUS_ORDER
             index = max(0, min(int(sequence.get("index", 0)), len(resources) - 1))
             for resource in resources[index:]:
                 self.remote_base_status[resource] = {
@@ -10597,12 +10638,16 @@ class LoRaChatApp(tk.Tk):
             self._fail_remote_base_status_sequence()
             return
 
-        resource = "APRS_IS_UPLINK"
+        index = int(sequence.get("index", 0)) + 1  # APRSRX259: MAP_PUB, APRS_IS_UPLINK, APRS_IS_RX
+        if index >= len(REMOTE_BASE_STATUS_ORDER):
+            self._fail_remote_base_status_sequence()
+            return
+        resource = REMOTE_BASE_STATUS_ORDER[index]
         request_id = uuid.uuid4().hex[:12]
 
         sequence.update({
             "phase": "WAIT_RESPONSE",
-            "index": 1,
+            "index": index,
             "resource": resource,
             "request_id": request_id,
             "started": time.monotonic(),
@@ -10645,7 +10690,8 @@ class LoRaChatApp(tk.Tk):
             self._fail_remote_base_status_sequence()
             return
 
-        if int(sequence.get("index", 0)) == 0 and resource == "MAP_PUB":
+        index = int(sequence.get("index", 0))
+        if index < len(REMOTE_BASE_STATUS_ORDER) - 1 and resource == REMOTE_BASE_STATUS_ORDER[index]:
             sequence["phase"] = "GUARD"
             sequence["started"] = time.monotonic()
             self._configure_remote_base_buttons()
@@ -10656,7 +10702,7 @@ class LoRaChatApp(tk.Tk):
             )
             return
 
-        if int(sequence.get("index", 0)) == 1 and resource == "APRS_IS_UPLINK":
+        if index == len(REMOTE_BASE_STATUS_ORDER) - 1 and resource == REMOTE_BASE_STATUS_ORDER[index]:
             self.remote_base_status_sequence = None
             self._configure_remote_base_buttons()
 
@@ -11021,18 +11067,30 @@ class LoRaChatApp(tk.Tk):
             ))
             map_remote = self._remote_base_status_view("MAP_PUB")
             aprs_remote = self._remote_base_status_view("APRS_IS_UPLINK")
+            rx_remote = self._remote_base_status_view("APRS_IS_RX")
 
             def remote_detail(status: dict[str, Any], resource: str) -> str:
                 return self._t(remote_detail_key(status, resource))
 
+            def remote_state(status: dict[str, Any]) -> str:
+                # APRSRX259: PÅ/AV in the window language, as Base shows it; other states as before.
+                state = str(status.get("state", "UNKNOWN_DEGRADED"))
+                return {"ON": self._t("system.aprs_igate.state.on"),
+                        "OFF": self._t("system.state.off")}.get(state, state)
+
+            rows.append((
+                self._t("system.component.base_direct_aprs_is"),
+                remote_state(rx_remote),
+                remote_detail(rx_remote, "APRS_IS_RX"),
+            ))
             rows.append((
                 self._t("system.component.map_publication") + " (Base)",
-                str(map_remote.get("state", "UNKNOWN_DEGRADED")),
+                remote_state(map_remote),
                 remote_detail(map_remote, "MAP_PUB"),
             ))
             rows.append((
                 self._t("system.component.aprs_igate") + " (Base)",
-                str(aprs_remote.get("state", "UNKNOWN_DEGRADED")),
+                remote_state(aprs_remote),
                 remote_detail(aprs_remote, "APRS_IS_UPLINK"),
             ))
             self._configure_remote_base_buttons()

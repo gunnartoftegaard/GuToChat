@@ -15,6 +15,7 @@ from typing import Any, Iterator
 MAX_BATCH = 50
 SYNC_SOURCE_TYPE = "local_rf"
 SYNC_TRANSPORT = "vhf_ax25"
+LORA_TRANSPORT = "lora_aprs"  # LORA260 L4: sent only to a Field that asks for it
 APRS_PRESENTATION_FIELDS = (
     "station_id", "latitude", "longitude", "altitude_m", "course_deg",
     "speed_kmh", "symbol_table", "symbol_code", "packet_time_raw",
@@ -62,8 +63,29 @@ class AprsSyncProvider:
             ).fetchone()
             return int(row[0] if row else 0)
 
+    def export_sequence(self) -> int:
+        """LORA260 b4: the newest row Field can get (heard over radio, VHF or LoRa APRS), for NM's «nothing new».
+        APRS-IS rows are left out: they came all the time, so Field never skipped a round. LoRa APRS counts too,
+        so a Field that asks only for VHF may ask once more than needed, never once too few."""
+        if not self.database_path.is_file():
+            return 0
+        with self._connection() as con:
+            if not self._table_exists(con, "aprs_positions_history"):
+                return 0
+            row = con.execute(
+                "SELECT sequence FROM aprs_positions_history WHERE source_type = ? AND transport IN (?, ?) "
+                "ORDER BY sequence DESC LIMIT 1",
+                (SYNC_SOURCE_TYPE, SYNC_TRANSPORT, LORA_TRANSPORT),
+            ).fetchone()
+            return int(row[0]) if row else 0
+
+    @staticmethod
+    def _transports(lora: bool) -> tuple[str, str]:
+        """LORA260 L4: the two transports in the query; VHF twice when LoRa APRS is not asked for."""
+        return (SYNC_TRANSPORT, LORA_TRANSPORT if lora else SYNC_TRANSPORT)
+
     def history_since(
-        self, since_sequence: int, limit: int = 10
+        self, since_sequence: int, limit: int = 10, *, lora: bool = False
     ) -> tuple[list[dict[str, Any]], bool, int]:
         since = max(0, int(since_sequence))
         safe_limit = max(1, min(int(limit), MAX_BATCH))
@@ -76,9 +98,9 @@ class AprsSyncProvider:
         with self._connection() as con:
             rows = con.execute(
                 f"SELECT {columns} FROM aprs_positions_history "
-                "WHERE sequence > ? AND source_type = ? AND transport = ? "
+                "WHERE sequence > ? AND source_type = ? AND transport IN (?, ?) "
                 "ORDER BY sequence ASC LIMIT ?",
-                (since, SYNC_SOURCE_TYPE, SYNC_TRANSPORT, safe_limit + 1),
+                (since, SYNC_SOURCE_TYPE, *self._transports(lora), safe_limit + 1),
             ).fetchall()
         more = len(rows) > safe_limit
         rows = rows[:safe_limit]
@@ -90,7 +112,7 @@ class AprsSyncProvider:
         return result, more, final_cursor
 
     def snapshot_page(
-        self, baseline_sequence: int = 0, after_sequence: int = 0, limit: int = 10
+        self, baseline_sequence: int = 0, after_sequence: int = 0, limit: int = 10, *, lora: bool = False
     ) -> tuple[list[dict[str, Any]], bool, int, int]:
         """Return a stable latest-per-station page as-of one locked history sequence.
 
@@ -114,13 +136,13 @@ class AprsSyncProvider:
                 "WITH selected AS ("
                 "SELECT station_id, MAX(sequence) AS sequence "
                 "FROM aprs_positions_history "
-                "WHERE sequence <= ? AND source_type = ? AND transport = ? "
+                "WHERE sequence <= ? AND source_type = ? AND transport IN (?, ?) "
                 "GROUP BY station_id"
                 ") "
                 f"SELECT {columns} FROM aprs_positions_history h "
                 "JOIN selected s ON s.sequence=h.sequence "
                 "WHERE h.sequence > ? ORDER BY h.sequence ASC LIMIT ?",
-                (baseline, SYNC_SOURCE_TYPE, SYNC_TRANSPORT, after, safe_limit + 1),
+                (baseline, SYNC_SOURCE_TYPE, *self._transports(lora), after, safe_limit + 1),
             ).fetchall()
         more = len(rows) > safe_limit
         rows = rows[:safe_limit]

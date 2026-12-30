@@ -32,6 +32,12 @@ from map_pub_remote_status_v1 import derive_remote_map_status
 from map_pub_host_control_client_v1 import HostMapPublicationControlClient
 from aprs_sync_provider import AprsSyncProvider
 from remote_base_control import RemoteBaseControl, RemoteBaseStatus
+
+
+def _direct_aprs_is_package_state() -> str:
+    """APRSRX259: Base's direct APRS-IS receive as admin.py aprs-is runs it; read-only, no sudo."""
+    from base_direct_aprs_is_gui_transport import read_package_state
+    return read_package_state()
 from aprs_igate_control_transport_v1 import read_status as aprs_igate_read_status, activate as aprs_igate_activate, deactivate as aprs_igate_deactivate
 from roles import infer_role_from_config
 
@@ -84,7 +90,7 @@ from protocol import (
 
 LOG = logging.getLogger("meshbridge")
 BROADCAST_NUM = 0xFFFFFFFF
-APP_VERSION = "2.5.8"
+APP_VERSION = "2.6.0"
 from app.map_publication_identity import load_identity as _load_map_identity
 # P08 28.11.2026: the node that may publish comes from the root-owned binding, never from code. The binding
 # is read again (with its trust checks) for every control operation; a later change needs a restart.
@@ -305,6 +311,7 @@ class MeshBridge:
             self.remote_base_status = RemoteBaseStatus(
                 map_status=self.remote_publication_status,
                 aprs_status=aprs_igate_read_status,
+                rx_status=_direct_aprs_is_package_state,  # APRSRX259
             )
         if (
             self.role == "base"
@@ -1377,7 +1384,7 @@ class MeshBridge:
                         try:
                             provider = self.aprs_sync_provider
                             aprs_sequence = (
-                                int(provider.current_sequence())
+                                int(provider.export_sequence())  # LORA260 b4: only rows Field can get
                                 if self.role == "base"
                                 and self.aprs_field_sync_enabled
                                 and provider is not None
@@ -1529,12 +1536,14 @@ class MeshBridge:
                     return True
                 since = int(control.get("since_sequence", 0))
                 limit = int(control.get("limit", 10))
+                lora = bool(control.get("lora"))  # LORA260 L4: only a Field that asks gets LoRa APRS
                 try:
                     if since == 0:
                         observations, more, baseline, page_after = provider.snapshot_page(
                             int(control.get("snapshot_baseline", 0)),
                             int(control.get("snapshot_after", 0)),
                             limit,
+                            lora=lora,
                         )
                         for observation in observations:
                             self._send_waveshare_control(
@@ -1554,7 +1563,7 @@ class MeshBridge:
                             ),
                         )
                     else:
-                        observations, more, last_sequence = provider.history_since(since, limit)
+                        observations, more, last_sequence = provider.history_since(since, limit, lora=lora)
                         for observation in observations:
                             self._send_waveshare_control(
                                 source,

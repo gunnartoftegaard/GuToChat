@@ -1,6 +1,6 @@
-# Installing GuToChat 2.5.8
+# Installing GuToChat 2.6.0
 
-Applies to GuToChat 2.5.8 with driver 4. If the preview package (`gutochat-preview`) is installed, follow the [upgrade](OPERATION_AND_UPGRADES.md) instead. If the machine runs the older installation from the home folder (`~/lorachat-v2`), follow the [move from the older installation](OPERATION_AND_UPGRADES.md#moving-from-the-older-installation).
+Applies to GuToChat 2.6.0 with driver 4. If the preview package (`gutochat-preview`) is installed, follow the [upgrade](OPERATION_AND_UPGRADES.md) instead. If the machine runs the older installation from the home folder (`~/lorachat-v2`), follow the [move from the older installation](OPERATION_AND_UPGRADES.md#moving-from-the-older-installation).
 
 A clean installation was tested on a Raspberry Pi 5 (4 GB) and a Raspberry Pi 3 Model B+, with a user other than the developer and the setup created with `admin.py setup` in Terminal.
 
@@ -15,7 +15,7 @@ No Waveshare, Meshtastic or RTL-SDR device is required to install and open the c
 Use packages and verified checksums from the same release. Open Terminal in the directory containing the verified package:
 
 ```bash
-sudo apt-get --no-remove install ./gutochat_2.5.8_all.deb
+sudo apt-get --no-remove install ./gutochat_2.6.0_all.deb
 ```
 
 Use the filename from the release. Enter your own administrator password locally. The package manager may obtain declared system dependencies from the operating system's repositories. Investigate unexpected removals or major unrelated changes. Do not copy internal test helpers or production databases into a fresh installation.
@@ -155,7 +155,7 @@ The same can be done in Terminal, for example `sudo /usr/bin/python3 -I /usr/lib
 
 ## APRS receive (Base) and APRS to Field
 
-Base can receive APRS in two ways, each with its own switch. Both are off at first, and they work independently. GuToChat never transmits over radio.
+Base can receive APRS in three ways, each with its own switch. All are off at first, and they work independently. GuToChat never transmits over radio.
 
 **From APRS-IS (internet).** Needs a call sign and position in “Station and call sign”. Turn on with your own call sign, optionally with -SSID (receive only, no passcode):
 
@@ -173,6 +173,13 @@ The stick is registered as it reports itself (USB port, manufacturer and product
 
 **RTL-SDR Blog V4 and V4 Lite** hear nothing with Debian’s driver. `sdr base on` then says so with `"advice": "RTL_SDR_BLOG_DRIVER_NEEDED_FOR_V4"`. Install RTL-SDR Blog’s driver as .deb packages following the vendor’s guide (rtl-sdr.com, “V4 Users Guide”, the section for Debian-based systems), and hold them so `apt upgrade` does not switch back: `sudo apt-mark hold librtlsdr0 librtlsdr-dev rtl-sdr`. GuToChat always uses the system’s `rtl_fm`. RTL-SDR Blog V3 works with Debian’s driver.
 
+**Over radio with a LoRa APRS radio (433.775 MHz).** Works without internet. The radio is a LoRa board (for example a Heltec V3) with CA2RXU's «LoRa APRS iGate» firmware, set up with sending off (`lora.txActive` off) and KISS over USB on (`tnc.enableSerial`) in the radio's own web setup. GuToChat opens the port read-only and never sends anything to the radio.
+
+1. Plug the radio into Base over USB.
+2. Turn it on: `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py lora-aprs base on`
+
+The command picks the one serial USB device that is not a registered Meshtastic or MeshCore radio, and registers it as it reports itself (USB port, manufacturer and product). With several free devices plugged in, give the USB port, for example `… lora-aprs base on 1-1.3.1` (the ports are listed in `/sys/bus/usb/devices`). The receiver runs as your user without network, and it waits for the radio when it is not plugged in. Heard packets are stored as LoRa APRS and shown on the map on Base. System status on Base shows the row «LoRa APRS (Base)». Turn it off with `… lora-aprs base off`.
+
 **iGate: pass packets heard over radio on to APRS-IS.** Base can be a receive-iGate. Packets the SDR has heard over radio are sent on to APRS-IS with the station’s call sign and iGate SSID from “Station and call sign” (10 suggested). Packets from APRS-IS are never sent back, and GuToChat never transmits over radio. The iGate needs both APRS-IS and SDR on, and your own APRS-IS passcode for the call sign:
 
 `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py igate base on`
@@ -189,7 +196,7 @@ The command reads the node ID from the radio and checks that MQTT and "Proxy to 
 
 **Note:** the connection to the broker is plain MQTT without encryption, as regional Meshtastic brokers often use port 1883. The user name and password then travel unencrypted. Use a separate login for the map, not a password you use elsewhere.
 
-**APRS to Field.** With parity on (see “Private radio link”), Field asks Base for the APRS stations over LoRa, and Base answers only with stations heard over radio, never from APRS-IS. Field stores them in `/var/lib/gutochat/data/field/`. Turn it off on Field with `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py sdr field off` and on again with `… sdr field on`. Reopen GuToChat Field afterwards.
+**APRS to Field.** With parity on (see “Private radio link”), Field asks Base for the APRS stations over LoRa, and Base answers only with stations heard over radio, never from APRS-IS. Field stores them in `/var/lib/gutochat/data/field/`. Turn it off on Field with `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py sdr field off` and on again with `… sdr field on`. Reopen GuToChat Field afterwards. From 2.6.0 Field asks every 15 minutes, and only when Base has something new. Choose another interval with `… sdr field on --interval 300` (5 min), `900` (15 min) or `1800` (30 min). With `… sdr field on --lora off` Field gets only VHF APRS, not LoRa APRS. That saves the most airtime where there is a lot of LoRa APRS. The choices are kept until changed.
 
 ## Offline map (MBTiles)
 

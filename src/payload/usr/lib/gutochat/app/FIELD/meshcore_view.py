@@ -155,3 +155,22 @@ def heard_time(node: Any) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value or value <= 0:
         return 0.0
     return float(value)
+
+
+_NETWORK_TYPE = {"waveshare": 0, "mesh_local": 1, KIND: 2}
+_BAND = re.compile(r"([0-9]{3})([a-z]*)")
+
+
+def network_sort_key(network: Any) -> tuple[int, int, str, str]:
+    """APRSRX259 b2: one order for every network list on Base and Field: Waveshare, Meshtastic, MeshCore; within a
+    type by band (433, 433F, 868, 915: the first three digits in the route, then its letters), then by name.
+    A Field route via Base is MeshCore when it is mc + band (is_gateway_route), otherwise Meshtastic."""
+    network = network if isinstance(network, dict) else {}
+    kind = str(network.get("kind") or "")
+    key = str(network.get("key") or "").lower()
+    if kind == "mesh_gateway":
+        kind = KIND if is_gateway_route(key) else "mesh_local"
+    found = _BAND.search(key)
+    band = int(found.group(1)) if found else 999
+    suffix = found.group(2) if found else key
+    return (_NETWORK_TYPE.get(kind, 3), band, suffix, str(network.get("label") or "").lower())

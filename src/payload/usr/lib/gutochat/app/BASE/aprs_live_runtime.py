@@ -28,6 +28,9 @@ from aprs_ingest_owner import AprsIngestOwner, default_ingest_lock_path
 from aprs_parser import AprsParseError, parse_tnc2_line
 from aprs_store import AprsStore
 
+# LORA260 L2: the A2 network decides the transport stored with the packet.
+A2_TRANSPORTS = {"classic_aprs_rf": "vhf_ax25", "lora_aprs_rf": "lora_aprs"}
+
 
 LOGGER = logging.getLogger("gutochat.aprs.live")
 LOGGER.addHandler(logging.NullHandler())
@@ -123,7 +126,7 @@ class AprsLiveRuntimeConfig:
             radius_km=self.radius_km,
             host=self.host,
             port=self.port,
-            software_version="2.5.8",
+            software_version="2.6.0",
             connect_timeout_seconds=self.connect_timeout_seconds,
             read_timeout_seconds=self.read_timeout_seconds,
         )
@@ -369,7 +372,7 @@ class AprsLiveRuntime:
 
         if (
             event.get("schema") != "gutchat.aprs.rx.v1"
-            or event.get("network") != "classic_aprs_rf"
+            or event.get("network") not in A2_TRANSPORTS
             or event.get("direction") != "rx"
         ):
             return {
@@ -485,7 +488,7 @@ class AprsLiveRuntime:
             packet = parse_tnc2_line(
                 raw_tnc2,
                 source_type="local_rf",
-                transport="vhf_ax25",
+                transport=A2_TRANSPORTS[event["network"]],
                 source_gateway="",
                 received_at=received_at,
             )

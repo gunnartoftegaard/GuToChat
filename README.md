@@ -11,8 +11,8 @@ Read more at [gutochat.no](https://www.gutochat.no/en/).
 GuToChat provides Base and Field roles. The core requires no mandatory radio;
 a radio messaging route requires a selected, configured adapter.
 
-This is GuToChat 2.5.8. It adds the US915 region (915 MHz) next to EU868
-(2.5.3 added MeshCore and the GPLv3 licence). It can move data
+This is GuToChat 2.6.0. It adds LoRa APRS receive on Base
+(2.5.9 showed on Field whether APRS-IS receive on Base is on, 2.5.8 added the US915 region, 2.5.3 added MeshCore and the GPLv3 licence). It can move data
 from the older installation in the home folder; see [the move](docs/en/OPERATION_AND_UPGRADES.md#moving-from-the-older-installation).
 2.5.0 was the first regular release after the preview series (the last was preview20). The package is now named `gutochat` (previously
 `gutochat-preview`), and settings and data live in `/etc/gutochat` and

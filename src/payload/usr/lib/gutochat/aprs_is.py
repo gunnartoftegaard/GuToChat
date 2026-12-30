@@ -14,6 +14,11 @@ A third switch (point 8, admin.py igate base on) turns Base into a receive-iGate
 (never APRS-IS packets) are sent on to APRS-IS with the station's own call sign and iGate SSID. It needs both other
 switches on and the user's own APRS-IS passcode, asked for hidden and kept as a root-only file that only systemd reads
 (LoadCredential). Two services: the outbox (no network) and the uplink.
+
+2.6.0 (LORA260): a fourth switch, admin.py lora-aprs base on [usb-port]: a LoRa APRS radio (CA2RXU iGate firmware,
+KISS over USB, sending off) heard on its own service (gutochat-base-lora-aprs.service), receive only, without
+network. Its packets go to the APRS service's LoRa socket and are stored as transport lora_aprs. The iGate never
+sends them on (a later switch of its own).
 """
 import json
 import os
@@ -27,6 +32,9 @@ UNIT = "gutochat-base-aprsis.service"
 SDR_UNIT = "gutochat-base-sdr.service"
 SDR_TIMER = "gutochat-base-sdr.timer"
 SDR_RELEASE = "gutochat-base-sdr-release.service"
+LORA_FILE = "lora-aprs.json"                       # LORA260 L3: the LoRa APRS radio (root, 0644)
+LORA_UNIT = "gutochat-base-lora-aprs.service"
+LORA_TIMER = "gutochat-base-lora-aprs.timer"
 IGATE_FILE = "aprs-igate.json"                    # the iGate switch, also the uplink's arm marker (root, 0644)
 PASSCODE_FILE = "aprs-is-passcode"                 # the user's APRS-IS passcode (root, 0600; read only by systemd)
 IGATE_OUTBOX = "gutochat-base-igate-outbox.service"
@@ -43,6 +51,8 @@ SSID_RE = r"[A-Z0-9]{1,2}"                                       # = layout.STAT
 A2_DIR = "/run/gutochat-aprs-a2"
 A2_SOCKET = A2_DIR + "/a2-rx.sock"
 A2_RECEIVER = "BASE-A2-RX"
+A2_LORA_SOCKET = A2_DIR + "/a2-lora.sock"          # LORA260 L2: LoRa APRS receive radios
+A2_LORA_RECEIVER = "BASE-LORA-RX"
 NO_LOGIN = "N0CALL"            # never sent: with only SDR on, APRS-IS is forced off (map_aprs_is_receive_enabled)
 
 # What the GUI needs to show the service's data and status instead of connecting itself.
@@ -75,7 +85,7 @@ def login(station, value):
         raise ValueError("APRS_IS_NEEDS_STATION_POSITION")
     if type(value) is not str:
         raise ValueError("APRS_IS_LOGIN_INVALID")
-    text = value.strip().upper()
+    text = "".join(value.split()).upper()  # APRSRX259 b4: «LA1ABC -10» is LA1ABC-10
     call, dash, ssid = text.partition("-")
     if (not re.fullmatch(CALL_RE, call) or (dash and not re.fullmatch(SSID_RE, ssid)) or len(text) > 9
             or ssid == "0"):
@@ -122,9 +132,17 @@ def sdr_parse(raw):
     return dict(rec)
 
 
+def lora_parse(raw):
+    """The registered LoRa APRS radio: its USB port and the strings it reports (LORA260 L3; as the SDR record)."""
+    try:
+        return sdr_parse(raw)
+    except ValueError:
+        raise ValueError("LORA_APRS_RECORD_INVALID") from None
+
+
 def active(folder, owner=0):
     """True when a switch is on as a protected file (the GUI's view; the service checks the content)."""
-    for name in (FILE, SDR_FILE):
+    for name in (FILE, SDR_FILE, LORA_FILE):
         try:
             meta = os.lstat(os.path.join(folder, name))
         except OSError:
@@ -134,16 +152,17 @@ def active(folder, owner=0):
     return False
 
 
-def runtime_config(core, station, rec, sdr=None):
+def runtime_config(core, station, rec, sdr=None, lora=False):
     """The receive-only configuration for aprs_headless, from the protected files only.
-    rec: the APRS-IS record or None; sdr: the SDR record or None. At least one must be on."""
+    rec: the APRS-IS record or None; sdr: the SDR record or None; lora: a LoRa APRS radio is registered (LORA260).
+    At least one must be on."""
     if rec is not None:
         rec = parse(encode(rec)) if isinstance(rec, dict) else parse(rec)
     if sdr is not None:
         sdr = sdr_parse(sdr)
     if not isinstance(core, dict) or core.get("role") != "base":
         raise ValueError("APRS_IS_ONLY_ON_BASE")
-    if rec is None and sdr is None:
+    if rec is None and sdr is None and not lora:
         raise ValueError("APRS_NOTHING_ON")
     config = {"role": "base", "database": core["database"], "map_aprs_database": core["map_aprs_database"]}
     config.update(RECEIVE)
@@ -160,6 +179,9 @@ def runtime_config(core, station, rec, sdr=None):
     if sdr is not None:
         config.update({"map_aprs_a2_ipc_enabled": True, "map_aprs_a2_ipc_socket": A2_SOCKET,
                        "map_aprs_a2_receiver_id": A2_RECEIVER})
+    if lora:
+        config.update({"map_aprs_lora_a2_ipc_enabled": True, "map_aprs_lora_a2_ipc_socket": A2_LORA_SOCKET,
+                       "map_aprs_lora_a2_receiver_id": A2_LORA_RECEIVER})
     return config
 
 
@@ -233,6 +255,30 @@ def sdr_unit_texts(s):
              f"Unit={SDR_UNIT}\nPersistent=false\n"
              "[Install]\nWantedBy=timers.target\n")
     return {SDR_RELEASE: release, SDR_UNIT: receiver, SDR_TIMER: timer}
+
+
+def lora_unit_texts(s):
+    """LORA260 L3: the LoRa APRS receiver (registered user, no network, serial ports read-only) and its retry timer."""
+    receiver = ("[Unit]\nDescription=GuToChat LoRa APRS: heard over radio, receive only (base)\n"
+                f"After={UNIT}\n"
+                "StartLimitIntervalSec=600\nStartLimitBurst=6\n"
+                "[Service]\nType=simple\n"
+                f"User={s['username']}\nGroup={s['groupname']}\nSupplementaryGroups=dialout\n"
+                "ExecStart=/usr/bin/python3 -I /usr/lib/gutochat/lora_aprs_entry.py base\n"
+                "WorkingDirectory=/var/lib/gutochat/data/base\nEnvironment=PYTHONDONTWRITEBYTECODE=1\nUMask=0077\n"
+                "KillMode=control-group\nTimeoutStopSec=10\n"
+                "NoNewPrivileges=yes\nPrivateTmp=yes\nPrivateNetwork=yes\n"
+                "DevicePolicy=closed\nDeviceAllow=char-ttyUSB r\nDeviceAllow=char-ttyACM r\n"
+                "ProtectSystem=strict\nProtectHome=yes\nReadOnlyPaths=/var/lib/gutochat/data/base\n"
+                "ProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectControlGroups=yes\nProtectKernelLogs=yes\n"
+                "ProtectClock=yes\nProtectHostname=yes\nRestrictSUIDSGID=yes\nLockPersonality=yes\nRestrictRealtime=yes\n"
+                "RestrictAddressFamilies=AF_UNIX\n"
+                "Restart=on-failure\nRestartSec=15\n")
+    timer = ("[Unit]\nDescription=GuToChat LoRa APRS: start and retry the receiver (base)\n"
+             "[Timer]\nOnBootSec=20s\nOnCalendar=*-*-* *:*:30\nAccuracySec=1s\n"
+             f"Unit={LORA_UNIT}\nPersistent=false\n"
+             "[Install]\nWantedBy=timers.target\n")
+    return {LORA_UNIT: receiver, LORA_TIMER: timer}
 
 
 def igate_parse(raw):

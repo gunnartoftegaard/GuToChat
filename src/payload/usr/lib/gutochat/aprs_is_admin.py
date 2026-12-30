@@ -46,6 +46,16 @@ def read_sdr(layout, protected):
         raise RuntimeError(str(error)) from None
 
 
+def read_lora(layout, protected):
+    path = layout.CONFIG / "base" / aprs_is.LORA_FILE
+    if not _present(path):
+        return None
+    try:
+        return aprs_is.lora_parse(protected(path).read_bytes())
+    except ValueError as error:
+        raise RuntimeError(str(error)) from None
+
+
 def igate_on(layout, protected):
     path = layout.CONFIG / "base" / aprs_is.IGATE_FILE
     if not _present(path):
@@ -63,6 +73,8 @@ def _ours(name, s):
         return [aprs_is.unit_text(s)] + aprs_is.previous_unit_texts(s)
     if name in aprs_is.IGATE_UNITS:
         return [aprs_is.igate_unit_texts(s)[name]]
+    if name in (aprs_is.LORA_UNIT, aprs_is.LORA_TIMER):
+        return [aprs_is.lora_unit_texts(s)[name]]
     return [aprs_is.sdr_unit_texts(s)[name]] + aprs_is.previous_sdr_unit_texts(s)[name]
 
 
@@ -98,7 +110,8 @@ def _write(name, text, s, layout, *, protected, replace_file, write_new, systemc
 
 def stop_all(s, layout, *, protected, systemctl):
     """Stop and remove every APRS unit of this package (iGate first, then SDR). True if any was there."""
-    order = aprs_is.IGATE_UNITS + (aprs_is.SDR_TIMER, aprs_is.SDR_UNIT, aprs_is.SDR_RELEASE, aprs_is.UNIT)
+    order = aprs_is.IGATE_UNITS + (aprs_is.LORA_TIMER, aprs_is.LORA_UNIT,
+                                   aprs_is.SDR_TIMER, aprs_is.SDR_UNIT, aprs_is.SDR_RELEASE, aprs_is.UNIT)
     for name in order:                                                                       # check all before any stop
         path = layout.UNIT_DIR / name
         if _present(path) and protected(path).read_bytes().decode("utf-8", "replace") not in _ours(name, s):
@@ -142,13 +155,17 @@ def start_all(s, layout, *, protected, replace_file, write_new, systemctl, sleep
     if the uplink then does not run, the boundary is rolled back."""
     aprs_on = read_record(layout, protected) is not None
     sdr = read_sdr(layout, protected)
+    lora = read_lora(layout, protected)
     igate = igate_on(layout, protected) and aprs_on and sdr is not None
-    if not aprs_on and sdr is None:
+    if not aprs_on and sdr is None and lora is None:
         return None
     kw = dict(protected=protected, replace_file=replace_file, write_new=write_new, systemctl=systemctl)
     _write(aprs_is.UNIT, aprs_is.unit_text(s), s, layout, **kw)
     if sdr is not None:
         for name, text in aprs_is.sdr_unit_texts(s).items():
+            _write(name, text, s, layout, **kw)
+    if lora is not None:
+        for name, text in aprs_is.lora_unit_texts(s).items():
             _write(name, text, s, layout, **kw)
     if igate:
         for name, text in aprs_is.igate_unit_texts(s).items():
@@ -163,6 +180,10 @@ def start_all(s, layout, *, protected, replace_file, write_new, systemctl, sleep
         systemctl("enable", aprs_is.SDR_TIMER)
         systemctl("start", aprs_is.SDR_TIMER)
         systemctl("start", "--no-block", aprs_is.SDR_UNIT)
+    if lora is not None:
+        systemctl("enable", aprs_is.LORA_TIMER)
+        systemctl("start", aprs_is.LORA_TIMER)
+        systemctl("start", "--no-block", aprs_is.LORA_UNIT)
     if igate:
         systemctl("enable", aprs_is.IGATE_OUTBOX_TIMER)
         systemctl("start", aprs_is.IGATE_OUTBOX_TIMER)
@@ -253,7 +274,7 @@ def configure(role, on, login, layout, *, protected, replace_file, write_new, sy
     try:
         station = layout.station_from(core)
         rec = aprs_is.record(station, login)
-        aprs_is.runtime_config(core, station, rec, read_sdr(layout, protected))
+        aprs_is.runtime_config(core, station, rec, read_sdr(layout, protected), read_lora(layout, protected) is not None)
     except ValueError as error:
         raise RuntimeError(str(error)) from None
     except KeyError:
@@ -266,12 +287,16 @@ V4_HINT = re.compile(r"\bV4", re.IGNORECASE)
 
 
 def configure_sdr(role, on, layout, *, protected, replace_file, write_new, systemctl, sleep=time.sleep,
-                  find=None, programs=None):
-    """admin.py sdr base on | off (the receiver), sdr field on | off (ask Base for APRS over LoRa)."""
+                  find=None, programs=None, interval=None, lora=None):
+    """admin.py sdr base on | off (the receiver), sdr field on | off (ask Base for APRS over LoRa).
+    LORA260 b4: sdr field on [--interval 300|900|1800] [--lora on|off]."""
     if role == "field":
-        return _field(on, layout, protected=protected, replace_file=replace_file, write_new=write_new)
+        return _field(on, layout, protected=protected, replace_file=replace_file, write_new=write_new,
+                      interval=interval, lora=lora)
     if role != "base":
         raise RuntimeError("ROLE_INVALID")
+    if interval is not None or lora is not None:
+        raise RuntimeError("APRS_FIELD_OPTIONS_ONLY_ON_FIELD")
     _manifest(layout, protected)
     current = read_sdr(layout, protected)
     kw = dict(protected=protected, replace_file=replace_file, write_new=write_new, systemctl=systemctl, sleep=sleep)
@@ -294,7 +319,7 @@ def configure_sdr(role, on, layout, *, protected, replace_file, write_new, syste
     try:
         station = layout.station_from(core)
         aprs = read_record(layout, protected)
-        aprs_is.runtime_config(core, station, aprs, rec)
+        aprs_is.runtime_config(core, station, aprs, rec, read_lora(layout, protected) is not None)
     except ValueError as error:
         raise RuntimeError(str(error)) from None
     except KeyError:
@@ -387,12 +412,70 @@ def configure_igate(role, state, layout, *, protected, replace_file, write_new, 
     return {"role": "base", "state": "IGATE_ON", "login": call, "changed": not current or raw is not None}
 
 
-def _field(on, layout, *, protected, replace_file, write_new):
+def _mesh_serial_paths(layout, protected):
+    """The /dev/serial links of the registered mesh radios (never opened; only resolved to exclude them)."""
+    path = layout.CONFIG / "base" / "module_registration.json"
+    if not _present(path):
+        return []
+    data = json.loads(protected(path).read_bytes())
+    return [item.get("stable_path") for item in data.get("inventory", []) if isinstance(item, dict)]
+
+
+def configure_lora(role, on, layout, *, protected, replace_file, write_new, systemctl, sleep=time.sleep,
+                   port=None, find=None):
+    """LORA260 L3: admin.py lora-aprs base on [usb-port] | off. The iGate does not depend on it."""
+    if role != "base":
+        raise RuntimeError("LORA_APRS_ONLY_ON_BASE")
+    if not on and port is not None:
+        raise RuntimeError("LORA_APRS_PORT_ONLY_WITH_ON")
+    _manifest(layout, protected)
+    current = read_lora(layout, protected)
+    kw = dict(protected=protected, replace_file=replace_file, write_new=write_new, systemctl=systemctl, sleep=sleep)
+    if not on:
+        if current is None:
+            return {"role": "base", "state": "LORA_APRS_OFF", "changed": False}
+        _switch(layout, aprs_is.LORA_FILE, None, **kw)
+        return {"role": "base", "state": "LORA_APRS_OFF", "changed": True}
+    if find is None:
+        import lora_aprs_usb
+        find = lambda taken, port: lora_aprs_usb.record_for_present(lora_aprs_usb.taken_nodes(taken), port)
+    rec = aprs_is.lora_parse(find(_mesh_serial_paths(layout, protected), port))
+    core = json.loads(protected(layout.CONFIG / "base" / "config.json").read_bytes())
+    try:
+        station = layout.station_from(core)
+        aprs_is.runtime_config(core, station, read_record(layout, protected), read_sdr(layout, protected), True)
+    except ValueError as error:
+        raise RuntimeError(str(error)) from None
+    except KeyError:
+        raise RuntimeError("APRS_IS_CORE_CONFIGURATION_INVALID") from None
+    _switch(layout, aprs_is.LORA_FILE, aprs_is.encode(rec), **kw)
+    return {"role": "base", "state": "LORA_APRS_ON", "port": rec["port"], "product": rec["product"],
+            "changed": rec != current}
+
+
+def _field(on, layout, *, protected, replace_file, write_new, interval=None, lora=None):
     """Field: APRS over LoRa from Base is on with parity unless this is off. Rewrites the GUI's parity policy (if
-    parity is on); GuToChat Field reads it when it opens."""
+    parity is on); GuToChat Field reads it when it opens. LORA260 b4: with on, --interval and --lora are kept in
+    aprs-field.json (written only when they change)."""
     import links as L
     _manifest(layout, protected, "field")
     cfgdir = layout.CONFIG / "field"
+    if not on and (interval is not None or lora is not None):
+        raise RuntimeError("APRS_FIELD_OPTIONS_ONLY_WITH_ON")
+    sfile = cfgdir / L.FIELD_APRS_FILE
+    try:
+        old_interval, old_lora = L.field_aprs_settings(protected(sfile).read_bytes() if _present(sfile) else None)
+        new_interval = old_interval if interval is None else interval
+        new_lora = old_lora if lora is None else lora
+        settings = L.encode_field_aprs(new_interval, new_lora)
+    except ValueError as error:
+        raise RuntimeError(str(error)) from None
+    settings_changed = (new_interval, new_lora) != (old_interval, old_lora)
+    if settings_changed:
+        if _present(sfile):
+            replace_file(sfile, settings, 0o644, 0)
+        else:
+            write_new(sfile, settings, 0o644)
     off = cfgdir / aprs_is.FIELD_OFF_FILE
     was_on = not _present(off)
     if on and not was_on:
@@ -403,9 +486,10 @@ def _field(on, layout, *, protected, replace_file, write_new):
     policy = cfgdir / L.POLICY
     if _present(policy):
         route = json.loads(protected(policy).read_bytes())["remote_base_control_route"]
-        replace_file(policy, layout.encoded(L.field_policy(route, aprs=on)), 0o644, 0)
-    return {"role": "field", "state": "APRS_FROM_BASE_ON" if on else "APRS_FROM_BASE_OFF", "changed": on != was_on,
-            "parity": _present(policy)}
+        replace_file(policy, layout.encoded(L.field_policy(route, aprs=on, interval=new_interval, lora=new_lora)), 0o644, 0)
+    return {"role": "field", "state": "APRS_FROM_BASE_ON" if on else "APRS_FROM_BASE_OFF",
+            "changed": on != was_on or settings_changed, "parity": _present(policy),
+            "interval": new_interval, "lora": new_lora}
 
 
 def on_deactivate(role, s, layout, *, protected, systemctl):

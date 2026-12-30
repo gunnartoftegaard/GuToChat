@@ -99,7 +99,9 @@ def _snapshot_from_helper_mapping(data: Mapping[str, object]) -> DirectAprsIsSna
 def read_package_state(*, runner=subprocess.run, choice_path: str = PACKAGE_CHOICE) -> str:
     """APRS-IS receive as GuToChat 2.5.0 runs it (admin.py aprs-is). Reads without sudo.
 
-    ON: chosen and running. OFF: neither. ENABLED_INACTIVE / ACTIVE_DISABLED: the two disagree.
+    ON: chosen and running. OFF: not chosen. ENABLED_INACTIVE: chosen but not running.
+    APRSRX259 b3: not chosen is OFF also while the service runs, because the same service serves the SDR (a2-rx.sock)
+    and then connects nowhere. ACTIVE_DISABLED is no longer returned (kept in PACKAGE_STATES for older callers).
     """
     try:
         meta = os.lstat(choice_path)
@@ -116,11 +118,9 @@ def read_package_state(*, runner=subprocess.run, choice_path: str = PACKAGE_CHOI
     except Exception as exc:
         raise BaseDirectAprsIsBackendError("package_unit_unreadable") from exc
     active = str(cp.stdout).strip() == "active"
-    if chosen and active:
-        return "ON"
-    if not chosen and not active:
+    if not chosen:
         return "OFF"
-    return "ENABLED_INACTIVE" if chosen else "ACTIVE_DISABLED"
+    return "ON" if active else "ENABLED_INACTIVE"
 
 
 def read_status(*, runner=subprocess.run) -> DirectAprsIsSnapshot:

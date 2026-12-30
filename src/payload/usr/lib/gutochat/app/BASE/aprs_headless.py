@@ -19,7 +19,7 @@ import threading
 import time
 from typing import Any
 
-from aprs_a2_ipc import A2IpcError, A2UnixIngressServer, build_a2_ipc_config
+from aprs_a2_ipc import A2_LORA_NETWORK, A2_NETWORK, A2IpcError, A2UnixIngressServer, build_a2_ipc_config
 from aprs_ingest_owner import AprsIngestOwnershipError
 from aprs_live_runtime import AprsLiveRuntime, build_aprs_live_runtime_from_config
 
@@ -175,9 +175,11 @@ def build_headless_runtime_from_config(
 def build_headless_a2_server_from_config(
     config: dict[str, Any],
     runtime: AprsLiveRuntime,
+    prefix: str = "map_aprs_a2",
+    network: str = A2_NETWORK,
 ) -> A2UnixIngressServer | None:
-    """Build optional A2 ingress without opening a socket."""
-    ipc_config = build_a2_ipc_config(config)
+    """Build optional A2 ingress without opening a socket (LORA260 L2: also the LoRa APRS one)."""
+    ipc_config = build_a2_ipc_config(config, prefix, network)
 
     if not ipc_config.enabled:
         return None
@@ -195,6 +197,7 @@ class HeadlessAprsService:
         status_path: Path,
         *,
         a2_server: A2UnixIngressServer | None = None,
+        lora_a2_server: A2UnixIngressServer | None = None,
         status_interval_seconds: float = 1.0,
     ) -> None:
         interval = float(status_interval_seconds)
@@ -203,15 +206,23 @@ class HeadlessAprsService:
         self.runtime = runtime
         self.status_path = Path(status_path)
         self.a2_server = a2_server
+        self.a2_servers = [s for s in (a2_server, lora_a2_server) if s is not None]  # LORA260 L2
         self.status_interval_seconds = interval
 
     def run(self, stop_event: threading.Event) -> int:
         self.runtime.start()
 
-        if self.a2_server is not None:
+        started = []
+        for server in self.a2_servers:
             try:
-                self.a2_server.start()
+                server.start()
+                started.append(server)
             except BaseException:
+                for done in started:
+                    try:
+                        done.stop()
+                    except Exception:
+                        pass
                 if self.runtime.running:
                     self.runtime.stop()
                 raise
@@ -224,7 +235,7 @@ class HeadlessAprsService:
         a2_failed = False
 
         while self.runtime.running and not stop_event.wait(self.status_interval_seconds):
-            if self.a2_server is not None and not self.a2_server.running:
+            if any(not server.running for server in self.a2_servers):
                 a2_failed = True
                 break
 
@@ -235,9 +246,9 @@ class HeadlessAprsService:
 
         a2_clean = True
 
-        if self.a2_server is not None:
+        for server in self.a2_servers:
             try:
-                a2_clean = self.a2_server.stop()
+                a2_clean = server.stop() and a2_clean
             except Exception:
                 a2_clean = False
 
@@ -287,10 +298,12 @@ def _run_command(args: argparse.Namespace) -> int:
         config,
         runtime,
     )
+    lora_a2_server = build_headless_a2_server_from_config(config, runtime, "map_aprs_lora_a2", A2_LORA_NETWORK)
     service = HeadlessAprsService(
         runtime,
         status_path,
         a2_server=a2_server,
+        lora_a2_server=lora_a2_server,
         status_interval_seconds=args.status_interval,
     )
     stop_event = threading.Event()
@@ -313,6 +326,7 @@ def _validate_command(args: argparse.Namespace) -> int:
     config = _apply_cli_mode(_load_config(Path(args.config).expanduser()), args)
     runtime, _status_path = build_headless_runtime_from_config(config)
     build_a2_ipc_config(config)
+    build_a2_ipc_config(config, "map_aprs_lora_a2", A2_LORA_NETWORK)
     result = {
         "ok": True,
         "continuous": bool(runtime.config.continuous),

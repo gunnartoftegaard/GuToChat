@@ -16,6 +16,7 @@ from typing import Any
 REPLICA_SCHEMA = "gutochat.aprs.presentation.replica.v1"
 SYNC_SOURCE_TYPE = "local_rf"
 SYNC_TRANSPORT = "vhf_ax25"
+SYNC_TRANSPORTS = (SYNC_TRANSPORT, "lora_aprs")  # LORA260 L4: LoRa APRS from a 2.6.0 Base
 
 _COLUMNS = (
     "station_id", "latitude", "longitude", "altitude_m", "course_deg",
@@ -170,7 +171,7 @@ class AprsReplicaStore:
         result["transport"] = str(result.get("transport") or "")
         if result["source_type"] != SYNC_SOURCE_TYPE:
             raise ValueError("APRS_REPLICA_SOURCE_NOT_ALLOWED")
-        if result["transport"] != SYNC_TRANSPORT:
+        if result["transport"] not in SYNC_TRANSPORTS:
             raise ValueError("APRS_REPLICA_TRANSPORT_NOT_ALLOWED")
         result["source_gateway"] = str(result.get("source_gateway") or "")
         result["comment"] = str(result.get("comment") or "")[:512]

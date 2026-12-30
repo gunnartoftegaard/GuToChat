@@ -58,7 +58,7 @@ from protocol import (
 )
 
 LOG = logging.getLogger("meshcore_gateway")
-APP_VERSION = "2.5.8"
+APP_VERSION = "2.6.0"
 POLL_SECONDS = 1.0
 ERROR_PAUSE_SECONDS = 3.0
 SUPPORTED = frozenset({"IREQ", "NREQ", "MREQ", "SEND", "PREQ", "HREQ"})

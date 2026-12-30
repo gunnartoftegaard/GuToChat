@@ -1,14 +1,14 @@
 {
-  "proposed_tag": "v2.5.8",
+  "proposed_tag": "v2.6.0",
   "prerelease": false,
   "published": false,
-  "application_version": "2.5.8",
+  "application_version": "2.6.0",
   "driver_version": "2.7.9~gutochat20261024.4",
   "assets": [
     {
-      "filename": "gutochat_2.5.8_all.deb",
-      "sha256": "6e1d4fe0d036e06ef0e3cc307c9330de277d4020bcedd5e9186e135fed2e5bc9",
-      "bytes": 1158326,
+      "filename": "gutochat_2.6.0_all.deb",
+      "sha256": "1ea5da12afb7e35ee6002739472415a51638b2cc379154510823bdf73c9b54df",
+      "bytes": 1176994,
       "role": "binary-package"
     },
     {
@@ -25,9 +25,9 @@
       "download_name": "gutochat-meshcore-driver_2.3.25.gutochat20261226.1_arm64.deb"
     },
     {
-      "filename": "GuToChat-source-build-2.5.8.zip",
-      "sha256": "f3c3b182645fe7bdbbd321994a634c57a21db6fff1767c61e43c7c839158e363",
-      "bytes": 26712836,
+      "filename": "GuToChat-source-build-2.6.0.zip",
+      "sha256": "7c7f0ddb8806366ab6e876d55fdcd97d3c66f6c081f12090b3ff797cbf7ae06e",
+      "bytes": 26734464,
       "role": "matching-source-build"
     }
   ],

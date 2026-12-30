@@ -7,7 +7,7 @@ import shlex, shutil, subprocess
 
 SWITCH = ("/usr/bin/python3", "-I", "/usr/lib/gutochat/terminal_switch.py")
 TERMINALS = ("x-terminal-emulator", "lxterminal")
-KINDS = ("aprs-is", "igate", "map-pub")
+KINDS = ("aprs-is", "igate", "map-pub", "lora-aprs")  # LORA260 L3b: lora-aprs
 
 
 def command(kind, action, lang=None):

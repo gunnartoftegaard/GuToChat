@@ -5,19 +5,20 @@ Runs as the logged-in user. It shows what will happen and the exact command, ask
 same Terminal. sudo, the APRS-IS passcode and the MQTT login are asked for by sudo and admin.py themselves; this
 program never sees them. Only non-secret values (login call sign, route, broker, port, root topic) are passed on.
 
-    /usr/bin/python3 -I /usr/lib/gutochat/terminal_switch.py base {aprs-is|igate|map-pub} {on|off|ask} [--lang nb|en]
+    /usr/bin/python3 -I /usr/lib/gutochat/terminal_switch.py base {aprs-is|igate|map-pub|lora-aprs} {on|off|ask} [--lang nb|en]
 """
 import json, os, shlex, stat, subprocess, sys
 
 ADMIN = ("/usr/bin/sudo", "/usr/bin/python3", "-I", "/usr/lib/gutochat/admin.py")
 CONFIG = "/etc/gutochat/base"
-FILES = {"aprs-is": "aprs-is.json", "igate": "aprs-igate.json", "map-pub": "map-publication-binding-v1.json"}
-KINDS = ("aprs-is", "igate", "map-pub")
+FILES = {"aprs-is": "aprs-is.json", "igate": "aprs-igate.json", "map-pub": "map-publication-binding-v1.json",
+         "lora-aprs": "lora-aprs.json"}  # LORA260 L3b
+KINDS = ("aprs-is", "igate", "map-pub", "lora-aprs")
 ACTIONS = ("on", "off", "ask")
 
 TEXT = {
     "nb": {
-        "aprs-is": "APRS-IS-mottak", "igate": "iGate", "map-pub": "Kartpublisering",
+        "aprs-is": "APRS-IS-mottak", "igate": "iGate", "map-pub": "Kartpublisering", "lora-aprs": "LoRa APRS",
         "title": "GuToChat – {name} på Base",
         "not_base": "Dette må kjøres på Base (fant ikke {path}).",
         "ask": "Slå {name} på eller av? [p = på, a = av]: ",
@@ -33,10 +34,15 @@ TEXT = {
         "ok": "Ferdig. Base-vinduet viser ny status innen 2 minutter.",
         "failed": "Kommandoen stoppet (kode {code}). Grunnen står i meldingen over.",
         "close": "Trykk Enter for å lukke.",
+        "needs_aprs_is": "iGate krever at APRS-IS-mottak er PÅ. Slå på APRS-IS-mottak først (knappen APRS-IS i Systemstatus). Ingenting er endret.",
+        "hint_igate": "iGate krever at APRS-IS-mottak og SDR er PÅ og at kallesignalet i Oppsett er stasjonens eget.",
+        "hint_aprs-is": "Innloggingen er stasjonens kallesignal, eventuelt med -SSID (for eksempel LA1ABC-10). Stasjonen må ha posisjon og radius i Oppsett.",
+        "hint_map-pub": "Kartpublisering krever en registrert Meshtastic-radio med MQTT og proxy til klient slått på.",
+        "hint_lora-aprs": "LoRa APRS krever at LoRa APRS-radioen (CA2RXU iGate-fastvare, KISS over USB på, sending av) står i Base. Står flere ledige USB-enheter i, kjør admin.py lora-aprs base on <usb-port> (for eksempel 1-1.3.1).",
         "yes": ("", "j", "ja", "y", "yes"), "on": ("p", "på", "pa", "on"), "off": ("a", "av", "off"),
     },
     "en": {
-        "aprs-is": "APRS-IS receive", "igate": "iGate", "map-pub": "Map publication",
+        "aprs-is": "APRS-IS receive", "igate": "iGate", "map-pub": "Map publication", "lora-aprs": "LoRa APRS",
         "title": "GuToChat – {name} on Base",
         "not_base": "This must be run on Base ({path} not found).",
         "ask": "Turn {name} on or off? [1 = on, 0 = off]: ",
@@ -52,6 +58,11 @@ TEXT = {
         "ok": "Done. The Base window shows the new state within 2 minutes.",
         "failed": "The command stopped (code {code}). The reason is in the message above.",
         "close": "Press Enter to close.",
+        "needs_aprs_is": "iGate needs APRS-IS receive to be ON. Turn APRS-IS receive on first (the APRS-IS button in System status). Nothing was changed.",
+        "hint_igate": "iGate needs APRS-IS receive and the SDR to be ON, and the call sign in Setup to be the station's own.",
+        "hint_aprs-is": "The login is the station's call sign, optionally with -SSID (for example LA1ABC-10). The station needs a position and radius in Setup.",
+        "hint_map-pub": "Map publication needs a registered Meshtastic radio with MQTT and proxy to client turned on.",
+        "hint_lora-aprs": "LoRa APRS needs the LoRa APRS radio (CA2RXU iGate firmware, KISS over USB on, sending off) plugged into Base. With several free USB devices plugged in, run admin.py lora-aprs base on <usb-port> (for example 1-1.3.1).",
         "yes": ("", "y", "yes", "j", "ja"), "on": ("1", "on", "p", "på"), "off": ("0", "off", "a", "av"),
     },
 }
@@ -101,19 +112,23 @@ def build(kind, action, t, ask, config=CONFIG):
     """The admin.py arguments (after `admin.py`) for this choice."""
     if action == "off":
         return [kind, "base", "off"]
-    if kind == "igate":
+    if kind in ("igate", "lora-aprs"):  # LORA260 L3b: lora-aprs asks for nothing
         return [kind, "base", "on"]
     print(t["suggest"])
     if kind == "aprs-is":
         stored = read_public(FILES["aprs-is"], config) or {}
         login = stored.get("login") if isinstance(stored.get("login"), str) else ""
-        return [kind, "base", "on", prompt(t, "login", login, ask)]
+        return [kind, "base", "on", "".join(prompt(t, "login", login, ask).split()).upper()]  # b4: no spaces
     stored = read_public(FILES["map-pub"], config) or {}
     values = []
     for label, key in (("route", "network"), ("broker", "mqtt_broker"), ("port", "mqtt_port"), ("topic", "mqtt_root_topic")):
         default = stored.get(key)
         values.append(prompt(t, label, "" if default is None else str(default), ask))
     return [kind, "base", "on", *values]
+
+
+class _Stop(Exception):
+    """APRSRX259 b4: stop before the command, with the reason already printed."""
 
 
 def main(argv=None, *, ask=input, run=subprocess.run, environ=os.environ, config=CONFIG):
@@ -139,6 +154,9 @@ def main(argv=None, *, ask=input, run=subprocess.run, environ=os.environ, config
                 answer = ask(t["ask"].format(name=name)).strip().lower()
                 action = "on" if answer in t["on"] else "off" if answer in t["off"] else "ask"
             print(t["turn_on" if action == "on" else "turn_off"].format(name=name))
+            if kind == "igate" and action == "on" and not os.path.lexists(os.path.join(config, FILES["aprs-is"])):
+                print(t["needs_aprs_is"])  # APRSRX259 b4: say it before sudo
+                raise _Stop()
             args = build(kind, action, t, ask, config)
             command = [*ADMIN, *args]
             print()
@@ -153,6 +171,10 @@ def main(argv=None, *, ask=input, run=subprocess.run, environ=os.environ, config
                 code = run(command, check=False).returncode
                 print()
                 print(t["ok"] if code == 0 else t["failed"].format(code=code))
+                if code != 0 and action == "on":
+                    print(t["hint_" + kind])  # APRSRX259 b4
+    except _Stop:
+        code = 1
     except (EOFError, KeyboardInterrupt):
         print()
         print(t["cancelled"])

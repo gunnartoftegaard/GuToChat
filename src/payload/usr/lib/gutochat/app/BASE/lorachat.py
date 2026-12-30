@@ -81,6 +81,7 @@ from map_mode_control import (
 from map_temporal_presentation import (
     DEFAULT_TRACK_TAIL_PRESET, DEFAULT_VISIBILITY_PRESET, TEMPORAL_PRESETS_SECONDS,
     filter_history_for_track_tail, filter_latest_for_visibility, preset_seconds,
+    presentation_epoch,  # LORA260 b3: local time in Kart – Online
 )
 from map_viewport_presentation import (
     filter_rows_to_xyz_tile, group_history_tracks,
@@ -107,6 +108,7 @@ from base_direct_aprs_is_gui_transport import (
     set_enabled as set_base_direct_aprs_is_enabled,
 )
 from aprs_igate_gui_status_v1 import read_status_read_only as read_aprs_igate_status_read_only
+from lora_aprs_status import read_state as read_lora_aprs_state  # LORA260 L3b
 from aprs_igate_control_transport_v1 import (
     activate as activate_aprs_igate_uplink,
     deactivate as deactivate_aprs_igate_uplink,
@@ -156,8 +158,8 @@ from protocol import (
     control_transport_policy,
 )
 
-APP_VERSION = "2.5.8"
-APP_DISPLAY_VERSION = "2.5"
+APP_VERSION = "2.6.0"
+APP_DISPLAY_VERSION = ".".join(APP_VERSION.split(".")[:2])  # LORA260 b3: the title follows the program version
 OFFLINE_MAP_RESIZE_DEBOUNCE_MS = 120
 MAP_PUBLICATION_NETWORK_KEY = "mesh868"   # earlier builds; GuToChat 2.5.0 reads the route from the binding
 
@@ -903,6 +905,8 @@ class LoRaChatApp(tk.Tk):
             )
         if self.private_radio_enabled:
             self.node_cache["waveshare"] = peers
+        # APRSRX259 b2: the same order on Base and Field (Waveshare, Meshtastic, MeshCore; then band).
+        self.network_order.sort(key=lambda k: meshcore_view.network_sort_key(self.networks.get(k)))
 
     @staticmethod
     def _catalog_node(row: dict[str, Any]) -> dict[str, Any]:
@@ -2328,6 +2332,16 @@ class LoRaChatApp(tk.Tk):
         )
         self.online_map_load_button.grid(row=0, column=8, sticky="e")
         controls.columnconfigure(8, weight=1)
+        # LORA260 L4: node ID or name filter, the same match as on Kart – Offline
+        self.online_map_node_var = tk.StringVar(value="")
+        ttk.Label(controls, text=self._t("map.node")).grid(row=1, column=0, sticky="w", pady=(6, 0))
+        online_node_entry = ttk.Entry(controls, width=30, textvariable=self.online_map_node_var)
+        online_node_entry.grid(row=1, column=1, columnspan=5, sticky="we", padx=(5, 10), pady=(6, 0))
+        online_node_entry.bind("<Return>", lambda _event: self._refresh_online_map_rows())
+        ttk.Button(controls, text=self._t("action.apply_filter"), command=self._refresh_online_map_rows).grid(
+            row=1, column=6, sticky="w", padx=(0, 6), pady=(6, 0))
+        ttk.Button(controls, text=self._t("action.reset"), command=self._clear_online_map_node_filter).grid(
+            row=1, column=7, sticky="w", padx=(0, 6), pady=(6, 0))
 
         self.online_map_status_var = tk.StringVar(value=self._t("online_map.status.initial"))
         ttk.Label(outer, textvariable=self.online_map_status_var, wraplength=1240).pack(
@@ -2451,9 +2465,19 @@ class LoRaChatApp(tk.Tk):
         rows=read_map_position_history_read_only(self.offline_map_database_path,include_aprs=True,limit=1000,aprs_database_path=self.offline_map_aprs_database_path)
         return filter_history_for_track_tail(rows,now_epoch=int(time.time()),track_tail_seconds=preset_seconds(self.map_track_tail_preset_var.get()))
 
+    def _online_map_filtered(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """LORA260 L4: the Kart – Online node ID or name filter, matched as on Kart – Offline."""
+        var = getattr(self, "online_map_node_var", None)
+        query = var.get().strip().casefold() if var is not None else ""
+        return self._filter_map_rows(rows, query) if query else rows
+
+    def _clear_online_map_node_filter(self) -> None:
+        self.online_map_node_var.set("")
+        self._refresh_online_map_rows()
+
     def _center_online_map_on_local_data(self) -> None:
         try:
-            rows = self._read_online_map_source_rows()
+            rows = self._online_map_filtered(self._read_online_map_source_rows())
             if not rows:
                 self.online_map_status_var.set(self._t("online_map.status.no_data"))
                 return
@@ -2483,17 +2507,19 @@ class LoRaChatApp(tk.Tk):
                     self.online_map_last_render = None
                     self.online_map_photo = None
             rows = filter_rows_to_viewport(
-                self._read_online_map_source_rows(), viewport, limit=500
+                self._online_map_filtered(self._read_online_map_source_rows()), viewport, limit=500
             )
             history = filter_rows_to_viewport(
-                self._read_online_map_history_rows(), viewport, limit=1000
+                self._online_map_filtered(self._read_online_map_history_rows()), viewport, limit=1000
             )
             self.online_map_rows = rows
             self.online_map_history_rows = history
             for item in self.online_map_tree.get_children():
                 self.online_map_tree.delete(item)
             for index, row in enumerate(rows):
-                timestamp = str(row.get("received_at") or row.get("updated_at") or "")
+                epoch = presentation_epoch(row)  # LORA260 b3: local time, as Kart – Offline shows it
+                timestamp = (self._position_timestamp(epoch) if epoch is not None
+                             else str(row.get("received_at") or row.get("updated_at") or ""))
                 self.online_map_tree.insert(
                     "",
                     "end",
@@ -3882,6 +3908,10 @@ class LoRaChatApp(tk.Tk):
         )
         if self.role == "base":
             self.base_direct_aprs_is_action_button.pack(side="right", padx=(6, 0))
+        self.lora_aprs_action_button = ttk.Button(  # LORA260 L3b: LoRa APRS is switched in Terminal
+            controls, text=self._t("system.terminal_switch.lora-aprs.ask"), state="disabled")
+        if self.role == "base":
+            self.lora_aprs_action_button.pack(side="right", padx=(6, 0))
         self.aprs_igate_action_button = ttk.Button(
             controls,
             text=self._t("system.aprs_igate.action.safe_deactivate"),
@@ -10773,6 +10803,22 @@ class LoRaChatApp(tk.Tk):
             self._t(detail_key),
         )
 
+    def _lora_aprs_system_row(self) -> tuple[str, str, str]:
+        """LORA260 L3b: the LoRa APRS switch (admin.py lora-aprs), read without sudo."""
+        reader = getattr(self, "lora_aprs_state_reader", read_lora_aprs_state)
+        try:
+            state = reader()
+        except Exception:
+            state = "DEGRADED"
+        if state not in ("ON", "WAITING", "OFF", "DEGRADED"):
+            state = "DEGRADED"
+        button = getattr(self, "lora_aprs_action_button", None)
+        if button is not None:
+            self._configure_terminal_switch_button(button, "lora-aprs", state)
+        key = state.lower()
+        return (self._t("system.component.lora_aprs"), self._t(f"system.lora_aprs.state.{key}"),
+                self._t(f"system.lora_aprs.detail.{key}"))
+
     def _aprs_igate_system_row(self) -> tuple[str, str, str]:
         """Render only the validated C5.7 state; never echo helper detail text."""
         try:
@@ -10886,7 +10932,9 @@ class LoRaChatApp(tk.Tk):
             )
         )
         if self.role == "base":
-            rows.append(self._base_direct_aprs_is_system_row())
+            # APRSRX259 b2: only the package's APRS-IS receive (admin.py aprs-is); never the older helper.
+            rows.append(self._base_direct_aprs_is_package_row())
+            rows.append(self._lora_aprs_system_row())  # LORA260 L3b
         rows.append(self._aprs_igate_system_row())
         for key in self.network_order:
             network = self.networks[key]

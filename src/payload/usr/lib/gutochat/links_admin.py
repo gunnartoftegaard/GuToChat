@@ -447,7 +447,13 @@ def parity(role, on, route, layout, *, protected, replace_file, write_new, deact
             raise RuntimeError('CORE_CONFIGURATION_REVIEW_REQUIRED') from None
         if route not in gateways:
             raise RuntimeError('GATEWAY_REQUIRED_FOR_ROUTE')
-        new = layout.encoded(L.field_policy(route, aprs=not _present(cfgdir / 'aprs-field-off.json')))
+        sfile = cfgdir / L.FIELD_APRS_FILE  # LORA260 b4: keep the APRS interval and LoRa choice
+        try:
+            interval, lora = L.field_aprs_settings(protected(sfile).read_bytes() if _present(sfile) else None)
+        except ValueError as error:
+            raise RuntimeError(str(error)) from None
+        new = layout.encoded(L.field_policy(route, aprs=not _present(cfgdir / 'aprs-field-off.json'),
+                                            interval=interval, lora=lora))
     else:
         new = None
     if new == old:

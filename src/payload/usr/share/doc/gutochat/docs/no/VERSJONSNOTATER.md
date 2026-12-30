@@ -1,43 +1,59 @@
-# GuToChat 2.5.8
+# GuToChat 2.6.0
 
-Program: 2.5.8. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
+Program: 2.6.0. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
 Uendret MeshCore-driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
 
-Oppgrader fra 2.5.7 med
-`sudo apt-get --no-remove install ./gutochat_2.5.8_all.deb` og gjenoppta hver
+Oppgrader fra 2.5.8 med
+`sudo apt-get --no-remove install ./gutochat_2.6.0_all.deb` og gjenoppta hver
 rolle etterpå. Innstillinger og data beholdes; se
 [Drift og oppgradering](DRIFT_OG_OPPGRADERING.md#senere-oppgraderinger).
-Oppgrader både Base og Field.
+Oppgrader både Base og Field. 2.5.9 ble ikke utgitt for seg; endringene står
+under 2.5.9 nedenfor og er med i 2.6.0.
 
-- **Region ved installasjon.** «GuToChat Oppsett» har nå et valg mellom
-  EU868 (Europa og Norge) og US915 (USA). Regionen gjelder for rollen; velg
-  samme region på Base og Field. Et oppsett fra før 2.5.8 er EU868 og virker
-  som før.
-  - I Terminal: `admin.py setup <rolle> <språk> <bruker> --region US915`.
-    `admin.py region <rolle>` viser regionen, og
-    `admin.py region <rolle> US915` bytter den. Byttet nektes hvis det private
-    radiosambandet eller en registrert radio ligger utenfor den nye regionen.
-- **US915.** Det private radiosambandet bruker 915 MHz (902–927 MHz), og
-  Meshtastic- og MeshCore-radioer kan registreres på 915. En Meshtastic-radio
-  på 915 må ha Meshtastic-regionen `US`. Kvoteboksen på Base viser forbruket,
-  men setter ingen fast grense, for USA har ingen prosentgrense for sendetid.
-- **433 MHz i USA** er bare for radioamatører med lisens, og kryptert trafikk
-  er ikke tillatt der (Part 97). GuToChat godtar 433 i US915, men viser en
-  advarsel i veiviseren, i radiomodulvinduet og i svaret fra `admin.py`.
-- **Lister etter region.** Frekvenslisten for det private radiosambandet og
-  båndlisten i «GuToChat Radiomoduler» viser bare det som er tillatt i
-  regionen. `admin.py` avviser en frekvens eller et bånd utenfor regionen
-  (`RADIO_FREQUENCY_NOT_IN_REGION`, `BAND_NOT_IN_REGION`).
-- **Riktig frekvens i GuToChat.** Nettverksnavnet, Systemstatus, meldingsveien
-  og hurtigveiledningen viser frekvensen det private radiosambandet faktisk
-  bruker, for eksempel «Privat Waveshare 915». Med 868 er alt som før.
-- **Versjon 2.5.8** i vinduet, i hjelpeteksten, i oppsettsveiviseren og i
-  versjonen som oppgis til APRS-IS. Vindustittelen er fortsatt «GuToChat 2.5».
+- **LoRa APRS på Base, bare mottak.** En LoRa APRS-radio (for eksempel Heltec
+  V3 med CA2RXU sin «LoRa APRS iGate»-fastvare, sending av og KISS over USB på)
+  kan stå i Base. Slå på med
+  `sudo /usr/bin/python3 -I /usr/lib/gutochat/admin.py lora-aprs base on`.
+  Hørte pakker lagres i APRS-databasen på Base og vises på kartet merket som
+  LoRa APRS. Mottakeren kjører som din bruker uten nett, åpner porten bare for
+  lesing og sender aldri noe til radioen. Se
+  [Installasjon](INSTALLASJON.md#aprs-mottak-base-og-aprs-til-field).
+- **Systemstatus på Base** har en ny rad, «LoRa APRS (Base)», som viser PÅ,
+  VENTER (venter på radioen), AV eller DEGRADED, og en knapp som slår LoRa APRS
+  av og på i Terminal.
+- **«Fjern valgt»** i «Oppsett og enheter» tømmer nå feltene, så «Kontroller
+  installasjon» virker etter at en radio er fjernet.
+- **LoRa APRS på Field.** Med APRS til Field på (som for VHF APRS) får Field
+  også LoRa APRS-stasjonene fra Base over det private sambandet, merket som
+  LoRa APRS på kartet. Det krever 2.6.0 på både Base og Field; med en eldre
+  Base eller Field synkes bare VHF APRS, som før.
+- **Mindre sendetid for APRS til Field.** Field spør Base om APRS hvert 15.
+  minutt (før hvert 5.), og hopper over runden når Base ikke har hørt noe nytt
+  over radio. Med `sdr field on --interval 300|900|1800` velger du intervallet,
+  og med `--lora off` får Field bare VHF APRS. Målt på referansen brukte
+  APRS-synken ca. 0,33 % av Base sin sendetid med 5 minutter og LoRa APRS.
+- **Søk i Kart – Online.** Kart – Online har «Node-ID eller navn» med «Bruk
+  filter» og «Nullstill», med samme søk som i Kart – Offline. Filteret gjelder
+  siste posisjon, spor og «Sentrer på lokale data». Tid-kolonnen viser nå
+  lokal tid, som i Kart – Offline.
+- **Versjon 2.6.0** i vinduet, i hjelpeteksten, i oppsettsveiviseren og i
+  versjonen som oppgis til APRS-IS. Vindustittelen følger nå programversjonen
+  og viser «GuToChat 2.6 - Base» og «GuToChat 2.6 - Field».
 
-I EU868 er alt annet som i 2.5.7 (se under).
+Alt annet er som i 2.5.9 (se under).
 
 ## Kjente begrensninger
 
+- LoRa APRS-pakker som Base lagret før Field fikk 2.6.0, hentes ikke til Field
+  i ettertid. Stasjonene kommer med ved neste pakke.
+- iGate sender ikke LoRa APRS-pakker videre til APRS-IS; den sender fortsatt
+  bare det SDR-en har hørt.
+- KISS fra CA2RXU-fastvaren har ikke signalstyrke (RSSI/SNR), så den vises ikke
+  for LoRa APRS-stasjoner.
+- GuToChat stiller ikke inn fastvaren i LoRa APRS-radioen. Frekvens, sending av
+  og KISS over USB stilles inn i radioens eget nettoppsett.
+- Field viser bare om APRS-IS-mottaket på Base er valgt og kjører, ikke om det
+  er tilkoblet APRS-IS i øyeblikket. Det ser du i Systemstatus på Base.
 - **915 MHz er ikke prøvd med ekte radio.** Waveshare SX1262 915 MHz-HAT og
   Meshtastic- og MeshCore-radioer på 915 er bare prøvd med syntetiske tester.
 - Du har selv ansvaret for å følge reglene der radioene brukes. I USA er det
@@ -75,6 +91,178 @@ I EU868 er alt annet som i 2.5.7 (se under).
 ## Prøvegrunnlag
 
 - **Syntetiske prøver:** hele testsettet og `tools/check.py` mot den bygde
+  pakken; to bygg gir byte-like pakker. KISS-dekoderen, LoRa-kontakten i
+  APRS-tjenesten, bryteren `lora-aprs`, raden i Systemstatus, «Fjern valgt»,
+  LoRa APRS til Field (også mot en Base og en Field med 2.5.9) og søket i Kart –
+  Online har egne tester og er prøvd med mutasjoner.
+- **Ekte radio:** KISS-rammer fra en Heltec V3 med CA2RXU iGate 4.0.4 på en Base
+  er spilt av gjennom dekoderen: alle pakkene ble riktige, også fra stasjoner
+  hørt via digipeatere.
+- Øvrig prøvegrunnlag er som for 2.5.9 (se under).
+
+## Tidligere utgaver
+
+### GuToChat 2.5.9
+
+Program: 2.5.9. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
+Uendret MeshCore-driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+
+Oppgrader fra 2.5.8 med
+`sudo apt-get --no-remove install ./gutochat_2.5.9_all.deb` og gjenoppta hver
+rolle etterpå. Innstillinger og data beholdes; se
+[Drift og oppgradering](DRIFT_OG_OPPGRADERING.md#senere-oppgraderinger).
+Oppgrader både Base og Field.
+
+- **Direkte APRS-IS (Base) på Field.** Systemstatus på Field har en ny rad som
+  viser om APRS-IS-mottaket på Base er PÅ eller AV. Field henter statusen fra
+  Base sammen med kartpubliseringen og iGate, over det private
+  radiosambandet. Raden viser bare status; mottaket slås fortsatt av og på i
+  Terminal på Base (`admin.py aprs-is`). En Base med 2.5.8 eller eldre kjenner
+  ikke spørsmålet, og raden viser da at statusen er ukjent.
+- **Tydeligere tekster på Field.** Radene med status fra Base viser PÅ og AV,
+  som på Base, i stedet for ON og OFF. Raden «Direkte APRS-IS (Field)» sier nå
+  at Field ikke kobler seg til APRS-IS selv.
+- **Samme rekkefølge på nettene.** Base og Field viser nettene i samme
+  rekkefølge i statuslinjen og i alle lister: Waveshare først, så Meshtastic,
+  så MeshCore, og innenfor hver type 433, 433F, 868 og 915.
+- **APRS-IS på Base bruker bare GuToChat.** Raden «Direkte APRS-IS (Base)» og
+  knappen på Base viser og slår av og på APRS-IS-mottaket i GuToChat
+  (`admin.py aprs-is`). På en maskin som også har den eldre driften i
+  hjemmemappen, brukte de før den eldre tjenesten, og da kunne
+  `admin.py resume` nekte å starte. Raden viser AV når APRS-IS-mottaket ikke er
+  slått på, også når tjenesten kjører for SDR-en, og Field får samme svar.
+- **Tydeligere i Terminal.** Innloggingen til APRS-IS kan skrives med
+  mellomrom (`LA1ABC -10` blir `LA1ABC-10`). iGate stopper før sudo og sier
+  fra når APRS-IS-mottaket ikke er på. Når en kommando for å slå noe på
+  feiler, står det hva den trenger.
+- **Versjon 2.5.9** i vinduet, i hjelpeteksten, i oppsettsveiviseren og i
+  versjonen som oppgis til APRS-IS. Vindustittelen er fortsatt «GuToChat 2.5».
+
+Alt annet er som i 2.5.8 (se under).
+
+#### Kjente begrensninger (2.5.9)
+
+- Field viser bare om APRS-IS-mottaket på Base er valgt og kjører, ikke om det
+  er tilkoblet APRS-IS i øyeblikket. Det ser du i Systemstatus på Base.
+- **915 MHz er ikke prøvd med ekte radio.** Waveshare SX1262 915 MHz-HAT og
+  Meshtastic- og MeshCore-radioer på 915 er bare prøvd med syntetiske tester.
+- Du har selv ansvaret for å følge reglene der radioene brukes. I USA er det
+  ikke avklart om en LoRa-lenke på én kanal er tillatt under Part 15, og
+  GuToChat kontrollerer ikke det.
+- GuToChat stiller ikke inn regionen i radioene. Meshtastic- og
+  MeshCore-radioer stilles inn med sine egne verktøy; GuToChat kontrollerer
+  bare at en Meshtastic-radio har riktig region.
+- Bare regionene EU868 og US915 finnes.
+- Anslaget gjelder stille nett. Mange meldinger, nye noder og posisjoner bruker
+  mer. GuToChat sin egen sendekontroll i lorad er fortsatt siste vakt.
+- Field kan ennå ikke velge en langsommere takt selv. Det gjør Base.
+- MeshCore via Base gir ikke posisjoner til Field; MeshCore-posisjoner vises på
+  Base sitt kart.
+- Veiviseren har ikke noe steg for Base-ruter; bruk `admin.py gateway`.
+- MeshCore: bare fastvaren «Companion USB» over USB-kabel. GuToChat endrer
+  ingen innstillinger på radioen; frekvens, forhåndsinnstilling, navn og
+  kanaler stilles inn med MeshCores egne verktøy. MeshCore brukes ikke som
+  klokkekilde. Driverpakken er bare for arm64 og Python 3.13.
+- RTL-SDR Blog V4 og V4 Lite hører ingenting med Debian sin driver; se
+  «APRS-mottak» i [installasjonen](INSTALLASJON.md). RTL-SDR Blog V3 er prøvd.
+- Eldre APRS-iGate-køer har et separat urettet migrasjonsproblem og har ikke
+  godkjent oppgraderingsstøtte.
+- En Meshtastic-radio kan av og til bli stående uten å svare når den kobles til
+  («Timed out waiting for connection completion» i journalen). Trekk den ut og
+  sett den inn igjen.
+- Waveshare 433 MHz, Raspberry Pi 4, 32-bit og andre operativsystemer er ikke
+  prøvd.
+- Flyttingen fra den eldre driften gjøres i Terminal. Nøkler, radioer,
+  GPS-klokke, paritet, iGate, APRS-IS og kartpublisering tas ikke over av
+  `adopt` og settes opp med `admin.py`, som beskrevet i flyttingen.
+- Offline-kart viser én kartbit om gangen, og ingen kart følger med pakken.
+- Pakken er ikke signert. Kontroller filene med `SHA256SUMS` fra samme utgivelse.
+
+#### Prøvegrunnlag (2.5.9)
+
+- **Syntetiske prøver:** hele testsettet og `tools/check.py` mot den bygde
+  pakken; to bygg gir byte-like pakker. Den nye raden er prøvd med egne tester
+  for svaret fra Base, for at Field spør om én ting om gangen, og for en Base
+  med 2.5.8, og med mutasjoner.
+- Øvrig prøvegrunnlag er som for 2.5.8 (se under).
+
+### GuToChat 2.5.8
+
+Program: 2.5.8. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
+Uendret MeshCore-driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+
+Oppgrader fra 2.5.7 med
+`sudo apt-get --no-remove install ./gutochat_2.5.8_all.deb` og gjenoppta hver
+rolle etterpå. Innstillinger og data beholdes; se
+[Drift og oppgradering](DRIFT_OG_OPPGRADERING.md#senere-oppgraderinger).
+Oppgrader både Base og Field.
+
+- **Region ved installasjon.** «GuToChat Oppsett» har nå et valg mellom
+  EU868 (Europa og Norge) og US915 (USA). Regionen gjelder for rollen; velg
+  samme region på Base og Field. Et oppsett fra før 2.5.8 er EU868 og virker
+  som før.
+  - I Terminal: `admin.py setup <rolle> <språk> <bruker> --region US915`.
+    `admin.py region <rolle>` viser regionen, og
+    `admin.py region <rolle> US915` bytter den. Byttet nektes hvis det private
+    radiosambandet eller en registrert radio ligger utenfor den nye regionen.
+- **US915.** Det private radiosambandet bruker 915 MHz (902–927 MHz), og
+  Meshtastic- og MeshCore-radioer kan registreres på 915. En Meshtastic-radio
+  på 915 må ha Meshtastic-regionen `US`. Kvoteboksen på Base viser forbruket,
+  men setter ingen fast grense, for USA har ingen prosentgrense for sendetid.
+- **433 MHz i USA** er bare for radioamatører med lisens, og kryptert trafikk
+  er ikke tillatt der (Part 97). GuToChat godtar 433 i US915, men viser en
+  advarsel i veiviseren, i radiomodulvinduet og i svaret fra `admin.py`.
+- **Lister etter region.** Frekvenslisten for det private radiosambandet og
+  båndlisten i «GuToChat Radiomoduler» viser bare det som er tillatt i
+  regionen. `admin.py` avviser en frekvens eller et bånd utenfor regionen
+  (`RADIO_FREQUENCY_NOT_IN_REGION`, `BAND_NOT_IN_REGION`).
+- **Riktig frekvens i GuToChat.** Nettverksnavnet, Systemstatus, meldingsveien
+  og hurtigveiledningen viser frekvensen det private radiosambandet faktisk
+  bruker, for eksempel «Privat Waveshare 915». Med 868 er alt som før.
+- **Versjon 2.5.8** i vinduet, i hjelpeteksten, i oppsettsveiviseren og i
+  versjonen som oppgis til APRS-IS. Vindustittelen er fortsatt «GuToChat 2.5».
+
+I EU868 er alt annet som i 2.5.7 (se under).
+
+#### Kjente begrensninger (2.5.8)
+
+- **915 MHz er ikke prøvd med ekte radio.** Waveshare SX1262 915 MHz-HAT og
+  Meshtastic- og MeshCore-radioer på 915 er bare prøvd med syntetiske tester.
+- Du har selv ansvaret for å følge reglene der radioene brukes. I USA er det
+  ikke avklart om en LoRa-lenke på én kanal er tillatt under Part 15, og
+  GuToChat kontrollerer ikke det.
+- GuToChat stiller ikke inn regionen i radioene. Meshtastic- og
+  MeshCore-radioer stilles inn med sine egne verktøy; GuToChat kontrollerer
+  bare at en Meshtastic-radio har riktig region.
+- Bare regionene EU868 og US915 finnes.
+- Anslaget gjelder stille nett. Mange meldinger, nye noder og posisjoner bruker
+  mer. GuToChat sin egen sendekontroll i lorad er fortsatt siste vakt.
+- Field kan ennå ikke velge en langsommere takt selv. Det gjør Base.
+- MeshCore via Base gir ikke posisjoner til Field; MeshCore-posisjoner vises på
+  Base sitt kart.
+- Veiviseren har ikke noe steg for Base-ruter; bruk `admin.py gateway`.
+- MeshCore: bare fastvaren «Companion USB» over USB-kabel. GuToChat endrer
+  ingen innstillinger på radioen; frekvens, forhåndsinnstilling, navn og
+  kanaler stilles inn med MeshCores egne verktøy. MeshCore brukes ikke som
+  klokkekilde. Driverpakken er bare for arm64 og Python 3.13.
+- RTL-SDR Blog V4 og V4 Lite hører ingenting med Debian sin driver; se
+  «APRS-mottak» i [installasjonen](INSTALLASJON.md). RTL-SDR Blog V3 er prøvd.
+- Eldre APRS-iGate-køer har et separat urettet migrasjonsproblem og har ikke
+  godkjent oppgraderingsstøtte.
+- En Meshtastic-radio kan av og til bli stående uten å svare når den kobles til
+  («Timed out waiting for connection completion» i journalen). Trekk den ut og
+  sett den inn igjen.
+- Waveshare 433 MHz, Raspberry Pi 4, 32-bit og andre operativsystemer er ikke
+  prøvd.
+- Flyttingen fra den eldre driften gjøres i Terminal. Nøkler, radioer,
+  GPS-klokke, paritet, iGate, APRS-IS og kartpublisering tas ikke over av
+  `adopt` og settes opp med `admin.py`, som beskrevet i flyttingen.
+- Offline-kart viser én kartbit om gangen, og ingen kart følger med pakken.
+- Pakken er ikke signert. Kontroller filene med `SHA256SUMS` fra samme utgivelse.
+
+#### Prøvegrunnlag (2.5.8)
+
+- **Syntetiske prøver:** hele testsettet og `tools/check.py` mot den bygde
   pakken; to bygg gir byte-like pakker. Regionen er prøvd med egne tester for
   profilene, `admin.py`, kvoteboksen, adapterstarten, veiviseren og
   radiomodulvinduet (også i vinduer på skjult skjerm), og med mutasjoner.
@@ -82,8 +270,6 @@ I EU868 er alt annet som i 2.5.7 (se under).
   time: Base 22,7 s/time (0,63 %) og Field 18,1 s/time (0,50 %). EU868 er
   uendret i 2.5.8.
 - Øvrig prøvegrunnlag er som for 2.5.7 (se under).
-
-## Tidligere utgaver
 
 ### GuToChat 2.5.7
 

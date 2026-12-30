@@ -193,11 +193,38 @@ def bridge_parity(route, field_address):
 FIELD_APRS_REPLICA = '/var/lib/gutochat/data/field/aprs-replica.sqlite3'
 
 
-def field_policy(route, aprs=True):
-    """Field GUI's policy file content (keys accepted by field_base_parity_policy; values as the running Field)."""
+FIELD_APRS_FILE = 'aprs-field.json'   # LORA260 b4: Field's APRS sync interval and LoRa choice (admin.py sdr field on)
+APRS_SYNC_INTERVALS = (300, 900, 1800)
+APRS_SYNC_DEFAULT = 900
+
+
+def field_aprs_settings(raw):
+    """LORA260 b4: (interval, lora) from aprs-field.json's bytes; the defaults (900, True) when there is none."""
+    if raw is None:
+        return APRS_SYNC_DEFAULT, True
+    try:
+        rec = json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        raise ValueError('APRS_FIELD_SETTINGS_INVALID') from None
+    require(isinstance(rec, dict) and set(rec) == {'schema_version', 'interval', 'lora'} and rec['schema_version'] == 1
+            and type(rec['interval']) is int and rec['interval'] in APRS_SYNC_INTERVALS and type(rec['lora']) is bool,
+            'APRS_FIELD_SETTINGS_INVALID')
+    return rec['interval'], rec['lora']
+
+
+def encode_field_aprs(interval, lora):
+    require(type(interval) is int and interval in APRS_SYNC_INTERVALS and type(lora) is bool, 'APRS_FIELD_SETTINGS_INVALID')
+    return (json.dumps({'schema_version': 1, 'interval': interval, 'lora': lora}, sort_keys=True, indent=2) + '\n').encode('ascii')
+
+
+def field_policy(route, aprs=True, interval=APRS_SYNC_DEFAULT, lora=True):
+    """Field GUI's policy file content (keys accepted by field_base_parity_policy; values as the running Field).
+    LORA260 b4: with the APRS sync interval and whether LoRa APRS is asked for."""
     require(isinstance(route, str) and re.fullmatch(ROUTE_RE, route), 'ROUTE_INVALID')
+    require(type(interval) is int and interval in APRS_SYNC_INTERVALS and type(lora) is bool, 'APRS_FIELD_SETTINGS_INVALID')
     return {'schema': 'gutochat.field-base-parity.policy.v1', 'role': 'field',
             'field_base_parity_enabled': True, 'aprs_field_sync_enabled': aprs is True,
+            'aprs_sync_interval_seconds': interval, 'aprs_sync_lora': lora,
             'aprs_sync_batch_size': 10, 'field_aprs_replica_database': FIELD_APRS_REPLICA,
             'remote_base_control_enabled': True, 'remote_base_control_route': route,
             'remote_base_status_enabled': True, 'remote_base_status_route': route,

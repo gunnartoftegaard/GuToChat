@@ -20,6 +20,9 @@ from typing import Any, Callable
 RESOURCE_MAP_PUB = "MAP_PUB"
 RESOURCE_APRS_IS = "APRS_IS_UPLINK"
 ALLOWED_RESOURCES = frozenset({RESOURCE_MAP_PUB, RESOURCE_APRS_IS})
+# APRSRX259: Base's direct APRS-IS receive. Status only: never in ALLOWED_RESOURCES, so never controllable.
+RESOURCE_APRS_IS_RX = "APRS_IS_RX"
+STATUS_RESOURCES = ALLOWED_RESOURCES | {RESOURCE_APRS_IS_RX}
 VALID_STATES = frozenset({"ON", "OFF"})
 
 
@@ -147,9 +150,11 @@ class RemoteBaseStatus:
         *,
         map_status: Callable[[], dict[str, Any]],
         aprs_status: Callable[[], dict[str, Any]],
+        rx_status: Callable[[], str] | None = None,
     ) -> None:
         self.map_status = map_status
         self.aprs_status = aprs_status
+        self.rx_status = rx_status  # APRSRX259: returns ON / OFF / ENABLED_INACTIVE (b3: OFF when not chosen)
 
     @staticmethod
     def _normalize_status(resource: str, raw: dict[str, Any]) -> dict[str, Any]:
@@ -175,6 +180,15 @@ class RemoteBaseStatus:
                 "verified": bool(verified),
                 "reason_code": result_code or str(raw.get("state_reason") or ""),
             }
+        if resource == RESOURCE_APRS_IS_RX:
+            state = str(raw.get("state", "")).upper()
+            verified = state in VALID_STATES
+            return {
+                "resource": resource,
+                "state": state if verified else "UNKNOWN_DEGRADED",
+                "verified": bool(verified),
+                "reason_code": ("PACKAGE_" + state) if verified else (state or "STATUS_READ_FAILED"),
+            }
         return {
             "resource": resource,
             "state": "UNKNOWN_DEGRADED",
@@ -184,7 +198,7 @@ class RemoteBaseStatus:
 
     def status(self, resource: str) -> dict[str, Any]:
         value = str(resource or "").upper()
-        if value not in ALLOWED_RESOURCES:
+        if value not in STATUS_RESOURCES or (value == RESOURCE_APRS_IS_RX and self.rx_status is None):
             return {
                 "resource": value,
                 "state": "UNKNOWN_DEGRADED",
@@ -192,7 +206,10 @@ class RemoteBaseStatus:
                 "reason_code": "RESOURCE_NOT_ALLOWED",
             }
         try:
-            raw = self.map_status() if value == RESOURCE_MAP_PUB else self.aprs_status()
+            if value == RESOURCE_APRS_IS_RX:
+                raw = {"state": self.rx_status()}
+            else:
+                raw = self.map_status() if value == RESOURCE_MAP_PUB else self.aprs_status()
             if not isinstance(raw, dict):
                 raise ValueError
             return self._normalize_status(value, raw)
