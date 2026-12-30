@@ -1,6 +1,6 @@
 # Kandidat 20 – prøvd på testplattformen
 
-Program: 2.5.0~preview20261212.20b. Uendret driver4.
+Program: `2.5.0~preview20261212.20b.` Uendret driver4.
 
 Etter en uavhengig kodegjennomgang (20b): det kompakte formatet brukes bare når
 det ikke er lengre enn det gamle. En post som kunne sendes før, kan derfor

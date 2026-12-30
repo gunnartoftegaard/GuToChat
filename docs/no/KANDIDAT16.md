@@ -2,8 +2,8 @@ Historisk kandidatnotat; gjeldende status står i README og versjonsnotatene.
 
 # Kandidat 16 – kvitteringer og samlet kildegrunnlag
 
-Intern testkandidat, ikke publisert. Program 2.5.0~preview20261024.16ack1;
-valgfri driver 2.7.9~gutochat20261024.4.
+Intern testkandidat, ikke publisert. Program `2.5.0~preview20261024.16ack1`;
+valgfri driver `2.7.9~gutochat20261024.4.`
 
 Rettet en bekreftet tidsfeil i begge rollers send_text: en kvittering som kom
 under lagring av meldingen kunne bli behandlet før venteposten fantes og dermed

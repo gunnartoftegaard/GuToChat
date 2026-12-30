@@ -1,6 +1,6 @@
 # Kandidat 19 – klargjort, ikke installert
 
-Program: 2.5.0~preview20261129.19c. Uendret driver4.
+Program: `2.5.0~preview20261129.19c.` Uendret driver4.
 
 Etter en uavhengig kodegjennomgang: pakken godtar ikke statusforespørsler
 med etterslep i klokka, kaller aldri en klokkehjelper og leser ikke kallesignal eller

@@ -1,6 +1,6 @@
 # Kandidat 18 – klargjort, ikke installert
 
-Program: 2.5.0~preview20261024.18docs1. Uendret driver4.
+Program: `2.5.0~preview20261024.18docs1.` Uendret driver4.
 Posisjonshistorikk fra eldre utgaver får den manglende nullable ingested_epoch-
 kolonnen før indeksoppretting. Oppstartene serialiseres under migreringen.
 Gamle verdier bevares; tidligere punkter får ingen oppdiktet innlesingstid.

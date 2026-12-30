@@ -1,6 +1,6 @@
 # Candidate19 – prepared, not installed
 
-Application 2.5.0~preview20261129.19c; unchanged driver4.
+Application `2.5.0~preview20261129.19c`; unchanged driver4.
 
 After an independent code review: the package does not accept status requests
 from a lagging clock, never calls a clock helper and does not read callsign or map

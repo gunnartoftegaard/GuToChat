@@ -2,8 +2,8 @@ Historical candidate note; see README and release notes for current status.
 
 # Candidate 16 – acknowledgements and matching sources
 
-Internal candidate, not published. Application 2.5.0~preview20261024.16ack1;
-optional driver 2.7.9~gutochat20261024.4.
+Internal candidate, not published. Application `2.5.0~preview20261024.16ack1`;
+optional driver `2.7.9~gutochat20261024.4.`
 
 Fixed a confirmed ordering defect in both roles' send_text: a response during
 message storage could be processed before its pending row existed and be lost.

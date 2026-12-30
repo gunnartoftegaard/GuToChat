@@ -2,7 +2,7 @@ Historical candidate note; see README and release notes for current status.
 
 # Candidate 17 – concurrent Field message synchronization
 
-Application 2.5.0~preview20261024.17sync1. Unchanged driver 2.7.9~gutochat20261024.4.
+Application `2.5.0~preview20261024.17sync1.` Unchanged driver `2.7.9~gutochat20261024.4.`
 Internal candidate; not published or installed yet.
 
 Field now acquires a SQLite write reservation before checking the message-sync

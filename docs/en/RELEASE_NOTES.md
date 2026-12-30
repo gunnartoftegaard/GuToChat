@@ -1,7 +1,7 @@
 # GuToChat 2.6.0
 
-Application: 2.6.0. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Unchanged MeshCore driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Application: 2.6.0. Unchanged driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Unchanged MeshCore driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Upgrade from 2.5.8 with
 `sudo apt-get --no-remove install ./gutochat_2.6.0_all.deb` and resume each
@@ -111,8 +111,8 @@ Everything else is as in 2.5.9 (see below).
 
 ### GuToChat 2.5.9
 
-Application: 2.5.9. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Unchanged MeshCore driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Application: 2.5.9. Unchanged driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Unchanged MeshCore driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Upgrade from 2.5.8 with
 `sudo apt-get --no-remove install ./gutochat_2.5.9_all.deb` and resume each
@@ -200,8 +200,8 @@ Everything else is as in 2.5.8 (see below).
 
 ### GuToChat 2.5.8
 
-Application: 2.5.8. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Unchanged MeshCore driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Application: 2.5.8. Unchanged driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Unchanged MeshCore driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Upgrade from 2.5.7 with
 `sudo apt-get --no-remove install ./gutochat_2.5.8_all.deb` and resume each
@@ -291,8 +291,8 @@ In EU868 everything else is as in 2.5.7 (see below).
 
 ### GuToChat 2.5.7
 
-Application: 2.5.7. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Unchanged MeshCore driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Application: 2.5.7. Unchanged driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Unchanged MeshCore driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Upgrade from 2.5.6 with
 `sudo apt-get --no-remove install ./gutochat_2.5.7_all.deb` and resume each
@@ -377,8 +377,8 @@ Everything else is as in 2.5.6 (see below).
 
 ### GuToChat 2.5.6
 
-Application: 2.5.6. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Unchanged MeshCore driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Application: 2.5.6. Unchanged driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Unchanged MeshCore driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Upgrade from 2.5.5 with
 `sudo apt-get --no-remove install ./gutochat_2.5.6_all.deb` and resume each
@@ -445,8 +445,8 @@ Everything else is as in 2.5.5 (see below).
 
 ### GuToChat 2.5.5
 
-Application: 2.5.5. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Unchanged MeshCore driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Application: 2.5.5. Unchanged driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Unchanged MeshCore driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Upgrade from 2.5.4 with
 `sudo apt-get --no-remove install ./gutochat_2.5.5_all.deb` and resume each
@@ -505,8 +505,8 @@ Everything else is as in 2.5.4 (see below).
 
 ### GuToChat 2.5.4
 
-Application: 2.5.4. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Unchanged MeshCore driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Application: 2.5.4. Unchanged driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Unchanged MeshCore driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Upgrade from 2.5.3 with
 `sudo apt-get --no-remove install ./gutochat_2.5.4_all.deb` and resume each
@@ -566,8 +566,8 @@ Everything else is as in 2.5.3 (see below).
 
 ### GuToChat 2.5.3
 
-Application: 2.5.3. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-New, optional driver package for MeshCore (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Application: 2.5.3. Unchanged driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+New, optional driver package for MeshCore (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Upgrade from 2.5.2 with
 `sudo apt-get --no-remove install ./gutochat_2.5.3_all.deb` and resume each
@@ -638,7 +638,7 @@ Everything else is as in 2.5.2 (see below).
 
 ### GuToChat 2.5.2
 
-Application: 2.5.2. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
+Application: 2.5.2. Unchanged driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
 
 Corrective release after 2.5.1. Upgrade from 2.5.1 with
 `sudo apt-get --no-remove install ./gutochat_2.5.2_all.deb` and resume each
@@ -694,7 +694,7 @@ Everything else is as in 2.5.1 (see below).
 
 ### GuToChat 2.5.1
 
-Application: 2.5.1. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
+Application: 2.5.1. Unchanged driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
 
 Corrective release after 2.5.0. Upgrade from 2.5.0 with
 `sudo apt-get --no-remove install ./gutochat_2.5.1_all.deb` and resume each
@@ -771,7 +771,7 @@ Everything else is as in 2.5.0 (see below).
 
 ### GuToChat 2.5.0
 
-Application: 2.5.0. Unchanged driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
+Application: 2.5.0. Unchanged driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
 
 First regular release after the preview series. Changes since preview20:
 
@@ -860,7 +860,7 @@ iGate and map publication stay off, and chat works without a callsign.
 
 ### Preview20 (candidate 20b)
 
-Application 2.5.0~preview20261212.20b; unchanged driver4.
+Application `2.5.0~preview20261212.20b`; unchanged driver4.
 
 After an independent code review (20b): the compact format is only used when it
 is not longer than the old one. A record that could be sent before can therefore
@@ -904,7 +904,7 @@ with this candidate yet. The package is not signed. Public release is pending.
 
 ## Candidate19 – prepared, not installed
 
-Application 2.5.0~preview20261129.19c; unchanged driver4.
+Application `2.5.0~preview20261129.19c`; unchanged driver4.
 
 After an independent code review: the package does not accept status requests
 from a lagging clock, never calls a clock helper and does not read callsign or map

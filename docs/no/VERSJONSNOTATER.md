@@ -1,7 +1,7 @@
 # GuToChat 2.6.0
 
-Program: 2.6.0. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Uendret MeshCore-driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Program: 2.6.0. Uendret driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Uendret MeshCore-driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Oppgrader fra 2.5.8 med
 `sudo apt-get --no-remove install ./gutochat_2.6.0_all.deb` og gjenoppta hver
@@ -104,8 +104,8 @@ Alt annet er som i 2.5.9 (se under).
 
 ### GuToChat 2.5.9
 
-Program: 2.5.9. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Uendret MeshCore-driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Program: 2.5.9. Uendret driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Uendret MeshCore-driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Oppgrader fra 2.5.8 med
 `sudo apt-get --no-remove install ./gutochat_2.5.9_all.deb` og gjenoppta hver
@@ -188,8 +188,8 @@ Alt annet er som i 2.5.8 (se under).
 
 ### GuToChat 2.5.8
 
-Program: 2.5.8. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Uendret MeshCore-driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Program: 2.5.8. Uendret driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Uendret MeshCore-driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Oppgrader fra 2.5.7 med
 `sudo apt-get --no-remove install ./gutochat_2.5.8_all.deb` og gjenoppta hver
@@ -273,8 +273,8 @@ I EU868 er alt annet som i 2.5.7 (se under).
 
 ### GuToChat 2.5.7
 
-Program: 2.5.7. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Uendret MeshCore-driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Program: 2.5.7. Uendret driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Uendret MeshCore-driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Oppgrader fra 2.5.6 med
 `sudo apt-get --no-remove install ./gutochat_2.5.7_all.deb` og gjenoppta hver
@@ -354,8 +354,8 @@ Alt annet er som i 2.5.6 (se under).
 
 ### GuToChat 2.5.6
 
-Program: 2.5.6. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Uendret MeshCore-driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Program: 2.5.6. Uendret driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Uendret MeshCore-driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Oppgrader fra 2.5.5 med
 `sudo apt-get --no-remove install ./gutochat_2.5.6_all.deb` og gjenoppta hver
@@ -420,8 +420,8 @@ Alt annet er som i 2.5.5 (se under).
 
 ### GuToChat 2.5.5
 
-Program: 2.5.5. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Uendret MeshCore-driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Program: 2.5.5. Uendret driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Uendret MeshCore-driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Oppgrader fra 2.5.4 med
 `sudo apt-get --no-remove install ./gutochat_2.5.5_all.deb` og gjenoppta hver
@@ -476,8 +476,8 @@ Alt annet er som i 2.5.4 (se under).
 
 ### GuToChat 2.5.4
 
-Program: 2.5.4. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Uendret MeshCore-driver (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Program: 2.5.4. Uendret driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Uendret MeshCore-driver (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Oppgrader fra 2.5.3 med
 `sudo apt-get --no-remove install ./gutochat_2.5.4_all.deb` og gjenoppta hver
@@ -533,8 +533,8 @@ Alt annet er som i 2.5.3 (se under).
 
 ### GuToChat 2.5.3
 
-Program: 2.5.3. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
-Ny, valgfri driverpakke for MeshCore (`gutochat-meshcore-driver` 2.3.25~gutochat20261226.1).
+Program: 2.5.3. Uendret driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
+Ny, valgfri driverpakke for MeshCore (`gutochat-meshcore-driver` `2.3.25~gutochat20261226.1`).
 
 Oppgrader fra 2.5.2 med
 `sudo apt-get --no-remove install ./gutochat_2.5.3_all.deb` og gjenoppta hver
@@ -600,7 +600,7 @@ Alt annet er som i 2.5.2 (se under).
 
 ### GuToChat 2.5.2
 
-Program: 2.5.2. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
+Program: 2.5.2. Uendret driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
 
 Rettelsesutgave etter 2.5.1. Oppgrader fra 2.5.1 med
 `sudo apt-get --no-remove install ./gutochat_2.5.2_all.deb` og gjenoppta hver
@@ -651,7 +651,7 @@ Alt annet er som i 2.5.1 (se under).
 
 ### GuToChat 2.5.1
 
-Program: 2.5.1. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
+Program: 2.5.1. Uendret driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
 
 Rettelsesutgave etter 2.5.0. Oppgrader fra 2.5.0 med
 `sudo apt-get --no-remove install ./gutochat_2.5.1_all.deb` og gjenoppta hver
@@ -725,7 +725,7 @@ Alt annet er som i 2.5.0 (se under).
 
 ### GuToChat 2.5.0
 
-Program: 2.5.0. Uendret driver4 (`gutochat-meshtastic-driver` 2.7.9~gutochat20261024.4).
+Program: 2.5.0. Uendret driver4 (`gutochat-meshtastic-driver` `2.7.9~gutochat20261024.4`).
 
 Første ordinære utgave etter preview-rekken. Endringer siden preview20:
 
@@ -808,7 +808,7 @@ programfilene. iGate og kartpublisering står av, og chat virker uten kallesigna
 
 ### Preview20 (kandidat 20b)
 
-Program: 2.5.0~preview20261212.20b. Uendret driver4.
+Program: `2.5.0~preview20261212.20b.` Uendret driver4.
 
 Etter en uavhengig kodegjennomgang (20b): det kompakte formatet brukes bare når
 det ikke er lengre enn det gamle. En post som kunne sendes før, kan derfor
@@ -852,7 +852,7 @@ Offentlig publisering avventer.
 
 ## Kandidat 19 – klargjort, ikke installert
 
-Program: 2.5.0~preview20261129.19c. Uendret driver4.
+Program: `2.5.0~preview20261129.19c.` Uendret driver4.
 
 Etter en uavhengig kodegjennomgang: pakken godtar ikke statusforespørsler
 med etterslep i klokka, kaller aldri en klokkehjelper og leser ikke kallesignal eller
@@ -884,7 +884,7 @@ Offentlig publisering avventer.
 
 ## Kandidat 18 – klargjort, ikke installert
 
-Program: 2.5.0~preview20261024.18docs1. Uendret driver4.
+Program: `2.5.0~preview20261024.18docs1.` Uendret driver4.
 Posisjonshistorikk fra eldre utgaver får den manglende nullable ingested_epoch-
 kolonnen før indeksoppretting. Oppstartene serialiseres under migreringen.
 Gamle verdier bevares; tidligere punkter får ingen oppdiktet innlesingstid.

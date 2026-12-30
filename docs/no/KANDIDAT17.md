@@ -2,7 +2,7 @@ Historisk kandidatnotat; gjeldende status står i README og versjonsnotatene.
 
 # Kandidat 17 – samtidig Field-synkronisering
 
-Program: 2.5.0~preview20261024.17sync1. Uendret driver: 2.7.9~gutochat20261024.4.
+Program: `2.5.0~preview20261024.17sync1.` Uendret driver: `2.7.9~gutochat20261024.4.`
 Intern testkandidat; ikke publisert eller installert ennå.
 
 Field reserverer nå SQLite-skriving før den kontrollerer startpunktet for en

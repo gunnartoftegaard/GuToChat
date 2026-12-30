@@ -1,6 +1,6 @@
 # Candidate 20 – tested on the test platform
 
-Application 2.5.0~preview20261212.20b; unchanged driver4.
+Application `2.5.0~preview20261212.20b`; unchanged driver4.
 
 After an independent code review (20b): the compact format is only used when it
 is not longer than the old one. A record that could be sent before can therefore
